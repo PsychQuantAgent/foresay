@@ -47,7 +47,9 @@ Each extension provides a `semantics.md` that, for every operation in its
 2. **the host's specification** of that operation — a citation (a standard,
    an algebra, a man page), not a fresh definition;
 3. any **pre/post-conditions** the confirmation must make visible (e.g. an
-   affected-row count, a reversibility flag).
+   affected-row count, a reversibility flag);
+4. **how it is tested for reversibility** — what RV1–RV3 need for this
+   operation (`protocol.yaml` `workflow.reversible`).
 
 The canonical instance: `../extensions/relational/semantics.md`.
 

@@ -5,7 +5,7 @@ before acting — eliminating ambiguity through a short dialogue.
 
 > **Key insight**: Foresay is not a language humans need to learn. It is a
 > format the AI uses to show what it understood, so humans can confirm or
-> correct before anything runs.
+> correct before anything that cannot be undone runs.
 
 > **The name.** *foresay* (v.) — "to say beforehand; predict, foretell"; also
 > "to decree, ordain, appoint" (Wiktionary). It names the protocol's atomic
@@ -46,14 +46,17 @@ before acting — eliminating ambiguity through a short dialogue.
 
 A request decomposes into a **function** (the operation) and its
 **arguments** (what it acts on). The AI first works out what it would do,
-without doing it, and then takes one of three branches:
+without doing it, and then takes one of these branches:
 
-- **Not clear**: it asks which interpretation is meant.
+- **Not clear**: it asks which interpretation is meant. If the human's own words
+  already favor one of them and the act can be undone, it runs that one and states the
+  assumption.
 - **Clear but not reversible**: it renders a confirmation, and nothing runs until
   the human confirms, unless the request itself already confirmed the act.
-- **Clear and reversible**: it runs directly and reports what it did.
+- **Clear and reversible**: it runs directly and reports what it did and how to
+  undo it.
 
-The diagram shows the first two. The whole branch in one block is in the guide,
+The diagram shows the exchange when the AI asks or confirms. The whole branch in one block is in the guide,
 [Compact Rendering](docs/guide.md#compact-rendering).
 
 ## Example (relational host)
@@ -70,16 +73,17 @@ The diagram shows the first two. The whole branch in one block is in the guide,
 
 **User**: 1
 
-**AI**: 我理解您要的是：
+**AI**: [執行查詢]
 
 ```
 Customers
   -> filter(rfm_r >= 4 AND rfm_f >= 4 AND rfm_m >= 4)
 ```
 
-這樣對嗎？
+[結果表格]
 
-**User**: 對 → [執行查詢]
+The answer makes the request clear, and a query changes nothing, so it runs
+without a second question.
 
 ## Architecture
 
@@ -144,7 +148,9 @@ contributor conventions.
 1. **Read-Only for Humans** — users confirm/correct, they don't write Foresay.
 2. **Explicit over Implicit** — every operation and assumption is visible.
 3. **Dynamic Confirmation Loop** — consensus is reached through dialogue.
-4. **Clarify before execute** — never guess.
+4. **Clarify before what cannot be undone** — never act on a guess. What can be
+   undone may run on a stated assumption, and only when the user's own words or an
+   earlier choice support it.
 
 ## When to Use Foresay
 

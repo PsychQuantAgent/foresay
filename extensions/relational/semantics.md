@@ -1,6 +1,6 @@
 # Foresay Relational Extension — Semantics
 
-> Foresay v4.0.0. The relational instance of `../../core/semantics.md`
+> Version: see `../../VERSION`. The relational instance of `../../core/semantics.md`
 > (formal semantics by citation).
 
 ## Host
@@ -42,6 +42,30 @@ the pipeline — see trigger D5.
 | `INSERT on T with V`                 | `INSERT INTO T VALUES V` |
 
 These mutate the store.
+
+## When a write is reversible
+
+Core's RV1–RV3 (`../../core/protocol.yaml` `workflow.reversible`), applied to each
+write. RV1 fails for any of them when a trigger or a downstream job sends
+something to another person, or acts on the change in a way the undo does not
+reverse. RV2 is the cost of the statement, as the host declared it.
+
+| Write | What RV3 needs before the run |
+|-------|-------------------------------|
+| `UPDATE` | the keys and old values of every affected row, saved where the host can read them back; where a key changes, the old and the new key, and the rows a cascade changes |
+| `DELETE` | a full copy of every affected row, and of every row a cascade removes or changes |
+| `INSERT` | a way to identify the new rows: known keys, or a statement that returns them; fails where the insert replaces or merges existing rows whose old values were not saved |
+| `CREATE` | nothing of that name existed; the undo is to drop it |
+
+Inside an open transaction a statement that the store can roll back, and that sets
+off nothing outside the store, may run first, for example to count the rows: until the `COMMIT` it takes effect for nobody, so it
+belongs to the dryrun. The act is the `COMMIT`, rendered as the change it makes
+permanent. Before it, either RV1–RV3 all pass or there is evidence EN1, EN2, or EN3
+(core `enforcement`).
+Many stores commit `DROP`, `TRUNCATE`, and other schema statements by themselves;
+`ROLLBACK` is no undo there. A backup counts only if the host has checked that it
+exists and contains the affected rows. Any other write statement (`DROP`,
+`TRUNCATE`, `ALTER`) has no row here and is tested each time.
 
 ## Pre/post-conditions the confirmation MUST surface
 

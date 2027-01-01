@@ -2,6 +2,10 @@
 
 Examples of how AI handles ambiguous requests through structured clarification.
 
+All five are queries. Once the answer makes the request clear, the query runs
+without a second question: it changes nothing, so there is nothing to confirm.
+The pipeline or query text is shown with the result, so a misreading is visible.
+
 ---
 
 ## Example 1: Undefined Business Term
@@ -18,7 +22,7 @@ Examples of how AI handles ambiguous requests through structured clarification.
 
 **User**: 用第一個
 
-**AI**: 我理解您要的是：
+**AI**: [執行查詢]
 
 ```
 transform Customers to HighValueCustomers
@@ -26,15 +30,13 @@ as customer_id, customer_name, rfm_score
 where rfm_r >= 4 and rfm_f >= 4 and rfm_m >= 4
 ```
 
-這樣對嗎？
-
-**User**: 對
+[結果表格]
 
 ---
 
 ## Example 2: Vague Time Reference
 
-**User**: 看上個月的銷售報告
+**User**: 看上個月的營收總額、訂單數與平均訂單金額
 
 **AI**: 「上個月」可以有不同解釋：
 
@@ -45,17 +47,17 @@ where rfm_r >= 4 and rfm_f >= 4 and rfm_m >= 4
 
 **User**: 日曆月
 
-**AI**: 我理解您要的是：
+**AI**: [執行查詢]
 
 ```
-transform Sales to MonthlySalesReport
+transform Sales to MonthlyRevenueReport
 as sum(revenue) as total_revenue,
    count(order_id) as order_count,
    average(order_amount) as avg_order_value
 where date >= '2024-11-01' and date <= '2024-11-30'
 ```
 
-這樣對嗎？
+[結果表格]
 
 ---
 
@@ -73,7 +75,7 @@ where date >= '2024-11-01' and date <= '2024-11-30'
 
 **User**: 營收金額
 
-**AI**: 我理解您要的是：
+**AI**: [執行查詢]
 
 ```
 transform Sales to RegionPerformance
@@ -82,7 +84,7 @@ grouped by region
 ordered by total_revenue desc
 ```
 
-這樣對嗎？
+[結果表格]
 
 ---
 
@@ -100,7 +102,7 @@ ordered by total_revenue desc
 
 **User**: 月平均
 
-**AI**: 我理解您要的是：
+**AI**: [執行查詢]
 
 ```
 transform Orders to CustomerFrequency
@@ -110,7 +112,7 @@ grouped by customer_id
 ordered by monthly_avg_orders desc
 ```
 
-這樣對嗎？
+[結果表格]
 
 ---
 
@@ -133,7 +135,7 @@ ordered by monthly_avg_orders desc
 
 **User**: 用A和A
 
-**AI**: 我理解您要的是：
+**AI**: [執行查詢]
 
 ```
 transform Orders to ActiveCustomerRecent
@@ -145,7 +147,7 @@ grouped by customer_id, customer_name
 ordered by last_order_date desc
 ```
 
-這樣對嗎？
+[結果表格]
 
 ---
 
@@ -154,5 +156,8 @@ ordered by last_order_date desc
 1. **Identify ALL ambiguities first** - Don't guess
 2. **Provide options with recommended default** - Help user decide
 3. **Explain each option briefly** - User can make informed choice
-4. **Confirm final understanding** - No hidden assumptions
-5. **Allow iterative refinement** - User can still correct after confirmation
+4. **Show what was run** - No hidden assumptions
+5. **Allow iterative refinement** - User can still correct after seeing the result
+6. **Remember the answer** - Later in the same conversation 「高價值客戶」 means what
+   the user chose, and the request is clear. In a new conversation that choice is a
+   ground: run on it and state it (`core/protocol.yaml` `workflow.leading_reading`)

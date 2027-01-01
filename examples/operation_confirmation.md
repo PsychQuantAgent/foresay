@@ -8,6 +8,15 @@ Examples of how AI confirms understanding for data operations (not just queries)
 
 **User**: 把所有過期客戶標記為 inactive
 
+**AI**: 「過期客戶」可以指：
+
+1. **超過 180 天沒有消費**（推薦）
+2. **會員資格已到期**
+
+您指的是哪一個？
+
+**User**: 1
+
 **AI**: 我將執行以下操作：
 
 ```
@@ -16,11 +25,15 @@ SET status = 'inactive'
 WHERE last_purchase_date < today() - 180
 ```
 
-預計影響 **247 筆** 記錄。確認執行嗎？
+預計影響 **247 筆** 記錄。無法撤回的原因：沒有保存這些客戶原本的狀態。確認執行嗎？
 
 **User**: 對
 
-**AI**: 已完成。247 位客戶已標記為 inactive。
+**AI**: 已執行：UPDATE on Customers with status = 'inactive'，實際影響 247 筆。復原方式：無法復原，原本的狀態沒有保存。
+
+If the host had first saved the key and the old status of every row, the update
+would be reversible: it would run after the first answer and report
+`復原方式：寫回存下的舊狀態`.
 
 ---
 
@@ -46,7 +59,7 @@ DELETE FROM Customers
 WHERE email LIKE '%@test.com'
 ```
 
-預計刪除 **15 筆** 記錄。**此操作無法復原**。確認執行嗎？
+預計刪除 **15 筆** 記錄。無法撤回的原因：沒有這些記錄的備份。確認執行嗎？
 
 **User**: 等等，先讓我看看是哪些
 
@@ -80,7 +93,7 @@ ADD COLUMN vip_level VARCHAR(20) DEFAULT NULL
 - 類型：VARCHAR(20)
 - 預設值：NULL
 
-確認新增嗎？
+無法撤回的原因：這個資料庫的結構變更會觸發下游報表重建，移除欄位不能還原那些報表。確認新增嗎？
 
 **User**: 對，但預設值改成 'standard'
 
@@ -91,7 +104,7 @@ ALTER TABLE Customers
 ADD COLUMN vip_level VARCHAR(20) DEFAULT 'standard'
 ```
 
-確認執行嗎？
+無法撤回的原因：同上，會觸發下游報表重建。確認執行嗎？
 
 **User**: 對
 
@@ -116,7 +129,7 @@ OPTIONS:
   - 空值處理：保留為 NULL
 ```
 
-共 **156 筆** 記錄待匯入。確認執行嗎？
+共 **156 筆** 記錄待匯入。無法撤回的原因：匯入後系統會寄歡迎信給新客戶。確認執行嗎？
 
 **User**: 重複的話用新的覆蓋
 
@@ -128,14 +141,14 @@ OPTIONS:
   - 空值處理：保留為 NULL
 ```
 
-確認執行嗎？
+無法撤回的原因：會寄歡迎信給新客戶，被覆蓋的舊資料也沒有保存。確認執行嗎？
 
 ---
 
 ## Key Principles for Operations
 
 1. **Always show impact** - How many records affected
-2. **Warn on destructive operations** - DELETE, DROP, TRUNCATE
+2. **Say why it cannot be undone** - Who receives something, what it costs, or that there is no verified undo
 3. **Allow preview before execute** - Especially for bulk operations
 4. **Show exact changes** - No hidden side effects
-5. **Confirm before execution** - Especially for irreversible operations
+5. **Confirm only what is not reversible** - Any other operation runs and reports how to undo it

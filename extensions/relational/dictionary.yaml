@@ -1,14 +1,18 @@
 # Foresay Relational Extension — Dictionary
 # Purpose: Relational / business vocabulary for the confirmation protocol
-# Version: 5.1.0  (see ../../VERSION)
-# Date: 2026-05-19
+# Version: 6.0.0  (see ../../VERSION)
+# Date: 2027-01-01
 #
 # Vocabulary for the relational host: structural keywords, aggregate
 # functions, business terms, time references, query patterns. This artifact
 # is extension-scoped — the host-agnostic core has no domain vocabulary.
+#
+# `recommended: true` marks the option to list first when asking. It is the
+# dictionary author's choice, not the user's, so it is not a ground for running
+# without asking (core `workflow.leading_reading.not_grounds`).
 
 meta:
-  version: "4.0.0"
+  version: "6.0.0"
   extends: "../../core/protocol.yaml"
   purpose: "Define relational-host terms for human-AI confirmation, not code translation"
   note: |

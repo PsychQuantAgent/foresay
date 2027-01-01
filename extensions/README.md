@@ -14,9 +14,9 @@ supplies, for that host:
 
 | Artifact | Purpose | Required |
 |----------|---------|----------|
-| `protocol.yaml` | concrete confirmation formats (rendering the core `read` / `operation` / `disambiguation` shapes), a concrete report format (rendering the core `report_format_shapes.operation`), and concrete disambiguation triggers | yes |
+| `protocol.yaml` | concrete confirmation formats (rendering the core `read` / `operation` / `disambiguation` shapes), concrete report formats (rendering the core `report_format_shapes.operation` and `read_with_notes`), a concrete pre-confirmed record (`record_format_shapes.pre_confirmed`), and concrete disambiguation triggers | yes |
 | `grammar.ebnf` | the host's operation grammar — the closed operation set and its syntax | yes |
-| `semantics.md` | formal semantics by citation — each operation mapped to a host operation that already has a specification (see `../core/semantics.md`) | yes |
+| `semantics.md` | formal semantics by citation — each operation mapped to a host operation that already has a specification, and how each is tested for reversibility (see `../core/semantics.md`) | yes |
 | `dictionary.yaml` | host / domain vocabulary — terms, aliases, definitions. When present it is the **centralized reference** for the host's term→operation mappings: rendering and disambiguation consult it rather than each inventing vocabulary (the surviving discipline of legacy rule `NSQL_R01`, per #16) | optional |
 
 An extension's `protocol.yaml` `meta.extends` MUST point at
@@ -33,12 +33,17 @@ An extension's `protocol.yaml` `meta.extends` MUST point at
 - **A host-semantics citation** — `semantics.md` maps each operation to the
   host's own, pre-existing formal operation. Foresay invents no semantics (§4.4).
 - **A report format** — how this host states what a directly-run operation
-  actually did. The traceable branch skips the confirmation gate, so the report
+  actually did, and how to undo it. The traceable branch skips the confirmation gate, so the report
   is what it owes instead; an extension that renders confirmations but no report
-  leaves that branch undefined. There is deliberately **no read report**: a
-  read's result *is* its report, so there is nothing to render. That absence is
+  leaves that branch undefined. There is deliberately **no report
+  for a read with nothing to add**: its result *is* its report, so there is nothing
+  to render. A read has one only when there is something its result does not show:
+  a value the host chose, an assumption, or residue. That absence is
   stated rather than left silent — an unstated absence is invisible, which is
   how the core carried a report obligation with no report shape until v4.2.0.
+
+- **How each operation is tested for reversibility** — `semantics.md` says, per
+  operation, what RV1–RV3 need (core `workflow.reversible`).
 
 ## Versioned extension
 
@@ -64,8 +69,16 @@ reference example of building an extension for a non-relational host:
 
 Foresay is a *protocol*, not a *runtime*. A perfectly-written confirmation
 protocol can still be skipped by a host LLM under conversational load — Foresay
-has no recourse of its own. An adopting host SHOULD bind each protocol phase
-(`core/protocol.yaml` `workflow`) to a commitment device that makes a skipped
-phase observable; the email case study uses a task-tracker entry per phase.
+has no recourse of its own. What it asks of the host depends on what a skipped
+phase costs:
+
+- **Before an irreversible operation runs**, the host MUST have evidence on
+  record: the confirmation and the answer to it, a tool-level approval for this
+  execution, or the pre-confirmed record (`core/protocol.yaml` `enforcement`).
+  A task-tracker entry does not count.
+- **For every other phase**, an adopting host SHOULD bind the phase to a
+  commitment device that makes skipping it observable; the email case study uses
+  a task-tracker entry per phase.
+
 Foresay's responsibility ends at specifying the protocol — enforcing it is the
 host's.

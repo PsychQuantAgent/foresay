@@ -3,7 +3,7 @@ id: "R01"
 title: "Reversibility Governs Argument Openness"
 type: "rule"
 date_created: "2026-08-06"
-date_modified: "2026-08-06"
+date_modified: "2027-01-01"
 author: "Claude"
 status: "active"
 related_to:
@@ -28,6 +28,11 @@ the argument frontier may reach depends on whether the operation can be undone.
 - **Irreversible operations (writes, side-effecting operations)** — the argument
   MUST be closed by a declared schema. The set of shapes that can be committed is
   finite, stated, and checkable before the fact.
+
+Here "reversible" and "irreversible" sort *kinds* of operation: a write is on the
+closed side because it can be irreversible. Whether one particular write needs a
+confirmation is a separate question, decided per act by `core/protocol.yaml`
+`workflow.reversible`.
 
 Openness is a liability on the write side and a requirement on the read side.
 Same property, opposite sign, and reversibility is what sets the sign.
@@ -82,8 +87,9 @@ another expression, never another verb. This is the concrete form of the claim i
 writing SQL. It reaches it by keeping the *reach* in the argument.
 
 Writes take named operations with declared schemas (`extensions/relational/`
-`INSERT` / `UPDATE` / `DELETE` and their parameters), each gated per
-`confirmation_format_shapes.operation`.
+`INSERT` / `UPDATE` / `DELETE` and their parameters). A write that is not
+reversible in the given case is confirmed first (`core/protocol.yaml`
+`workflow.reversible`); the schema applies to all of them.
 
 In MP02's terms: the name layer stays closed on both sides; the tag layer is open
 for reads and schema-bounded for writes.
@@ -107,7 +113,9 @@ enumeration into a `mode` parameter, where it is harder to see.
 here means the host can restore the prior state, not that the operation sounds
 harmless. An append-only log makes *every* write irreversible in place, including
 ones that read like corrections; hosts of that kind sit entirely on the closed
-side of this rule.
+side of this rule. A host may declare that it accepts a correcting entry as the
+undo of a write (`core/protocol.yaml` `host_declaration.compensation`). That
+decides whether the write is confirmed first; it does not open the write schema.
 
 ## Provenance
 

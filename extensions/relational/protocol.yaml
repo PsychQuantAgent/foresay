@@ -1,6 +1,6 @@
 # Foresay Extension: relational — SQL-Style Data Queries
-# Version: 5.1.0  (see ../../VERSION)
-# Date: 2026-07-31
+# Version: 6.0.0  (see ../../VERSION)
+# Date: 2027-01-01
 #
 # The CANONICAL host extension — SQL-style data queries, the protocol's
 # original special case. This file is how Foresay reaches what SQL reaches
@@ -13,7 +13,7 @@
 # types, the workflow, and the function/argument model live in the core.
 
 meta:
-  version: "5.1.0"
+  version: "6.0.0"
   name: "Foresay Relational Extension"
   host: "relational data store (SQL / dplyr / pandas / any tabular source)"
   extends: "../../core/protocol.yaml"
@@ -51,12 +51,18 @@ confirmation_formats:
         -> sort({order})
         -> limit({n})
 
+      無法撤回的原因：{reason}
+      [未能操作化，請您自行確認：{residue}]
+
       這樣對嗎？
 
     template_minimal: |
       我理解您要的是：
 
       {source} -> {operation_chain}
+
+      無法撤回的原因：{reason}
+      [未能操作化，請您自行確認：{residue}]
 
       這樣對嗎？
 
@@ -67,17 +73,18 @@ confirmation_formats:
       aggregate: "Aggregation operations with named outputs"
       sort: "Sort specification (optional)"
       limit: "Row limit (optional)"
+      reason: "Why this query is confirmed at all: its cost. A query of ordinary cost runs and is not rendered as a question"
 
     examples:
       - name: "Basic aggregation"
-        input: "給我各區域的銷售總額"
+        input: "給我各區域的營收總額"
         output: |
           Orders
             -> group(region)
             -> aggregate(total_sales = sum(amount))
 
       - name: "Filtered aggregation"
-        input: "上個月已完成訂單的客戶消費排名"
+        input: "2024 年 11 月已完成訂單的客戶消費總額排名"
         output: |
           Orders
             -> filter(status = 'completed' AND date in [2024-11-01, 2024-11-30])
@@ -86,7 +93,7 @@ confirmation_formats:
             -> sort(total_spent desc)
 
       - name: "Complex pipeline"
-        input: "找出消費前10名的VIP客戶"
+        input: "找出會員等級為 VIP、消費總額前10名的客戶"
         output: |
           Customers
             -> filter(tier = 'VIP')
@@ -113,6 +120,9 @@ confirmation_formats:
       [ordered by {sort}]
       [limit {n}]
 
+      無法撤回的原因：{reason}
+      [未能操作化，請您自行確認：{residue}]
+
       這樣對嗎？
 
     components:
@@ -123,10 +133,11 @@ confirmation_formats:
       conditions: "Filter conditions (optional)"
       sort: "Sort specification (optional)"
       n: "Row limit (optional)"
+      reason: "Why this query is confirmed at all: its cost"
 
     examples:
       - name: "Basic query"
-        input: "各區域銷售總額"
+        input: "各區域營收總額"
         output: |
           transform Orders to RegionSales
           as sum(amount) as total_sales
@@ -150,7 +161,7 @@ confirmation_formats:
       [affecting {scope}]
 
       ⚠️ 此操作將影響約 {count} 筆資料
-      [⚠️ 此操作無法復原]
+      ⚠️ 無法撤回的原因：{reason}
 
       確認執行嗎？
 
@@ -160,6 +171,7 @@ confirmation_formats:
       parameters: "Parameters for the operation"
       scope: "Scope description (optional)"
       count: "Estimated affected records"
+      reason: "Which of RV1–RV3 failed, in words: who receives it, what it costs, that there is no verified undo, or when it expires"
 
     examples:
       - name: "Bulk update"
@@ -170,7 +182,7 @@ confirmation_formats:
           affecting customers where last_purchase < '2024-06-24'
 
           ⚠️ 此操作將影響約 1,247 筆資料
-          ⚠️ 此操作無法復原
+          ⚠️ 無法撤回的原因：沒有保存這些客戶原本的狀態
 
           確認執行嗎？
 
@@ -180,36 +192,78 @@ confirmation_formats:
 # under confirmation_formats, mirroring the split in core.
 report_formats:
 
-  # There is no read report: a query's result table IS its report. See
-  # traceability.run_directly below, which already said so.
+  # A query with nothing to add has no report: its result table IS its report. See
+  # traceability.run_directly below. read_with_notes is for what the table does
+  # not show: a chosen value, an assumption, or residue.
   operation:
-    description: "The trace an operation owes after running without a confirmation gate"
+    description: "The trace every operation owes after running"
     template: |
       已執行：
 
       {action} on {target}
+      with {parameters}
       實際影響 {count} 筆資料
+      復原方式：{undo}
+      [採用的解讀：{reading}，因為{ground}。其他解讀：{alternatives}]
       [未能操作化，請您自行確認：{residue}]
 
     components:
       action: "The operation that ran (UPDATE, INSERT, DELETE, etc.)"
       target: "The table or resource it ran against"
+      parameters: "What was written, including every value the host chose"
       count: "ACTUAL affected row count — not the pre-run estimate"
+      undo: "The step that restores the prior rows, and its deadline if it has one; after an irreversible run 無法復原，{reason} or 未確認，{step}, or the step and its deadline where an undo exists all the same"
+      reading: "The leading reading that was run (only when the request was not clear)"
+      ground: "Why that reading leads: the wording, an earlier statement, or a default the user set"
+      alternatives: "The other live readings, or that the boundary was open"
       residue: "Intent the rendering could not operationalize (optional)"
 
     examples:
       - name: "Reversible bulk update, run directly"
-        input: "把上週建立的訂單都標記為已對帳"
+        input: "把 2024-12-16 到 2024-12-22 建立的訂單都標記為已對帳"
         output: |
           已執行：
 
           UPDATE on Orders
+          with status = 'reconciled'
           實際影響 312 筆資料
+          復原方式：用執行前存下的 order_id 與原狀態寫回
 
     note: |
       The operation confirmation says 此操作將影響約 {count} 筆資料 — an estimate,
       before the fact. This one states 實際影響 {count} 筆 — what actually
       happened. Echoing the estimate back is not a trace.
+
+  read_with_notes:
+    description: "A query result returned with what the table does not show"
+    template: |
+      {result}
+
+      [自行選用的值：{open_parameters}]
+      [採用的解讀：{reading}，因為{ground}。其他解讀：{alternatives}]
+      [未能操作化，請您自行確認：{residue}]
+
+    examples:
+      - name: "The user chose a definition earlier in the conversation"
+        input: "上個月各區的營收（使用者先前說過：報表我習慣看日曆月）"
+        output: |
+          [結果表格]
+
+          [採用的解讀：上個月 = 2024-11-01 至 2024-11-30，因為您說過報表習慣看日曆月。其他解讀：過去 30 天]
+
+# Record Formats
+# The relational rendering of core's `record_format_shapes`: written before an
+# irreversible write that the request itself confirmed.
+record_formats:
+
+  pre_confirmed:
+    template: |
+      請求已確認：「{request_words}」
+      操作：{action} on {target}
+      with {parameters}
+      affecting {scope}
+      [附帶文字：{incidental_text}]
+      請求以外的內容：無
 
 # Format Selection Guidelines
 format_selection:
@@ -225,19 +279,19 @@ format_selection:
     - "When showing correspondence to actual SQL"
 
   use_operation:
-    - "Any write operation (CREATE, UPDATE, DELETE)"
-    - "System modifications"
-    - "Irreversible actions"
+    - "Any write that is not reversible in this case (./semantics.md)"
+    - "Any other act that is not reversible"
 
   use_report:
-    - "After an operation that ran directly, with no confirmation gate"
+    - "After every operation that ran, confirmed or not"
     - "Never before an operation — a report is the trace, not the request"
 
 # Traceability — the relational instance of core's dryrun gate
 # (../../core/protocol.yaml `workflow`).
 traceability:
   run_directly: "A clear query of ordinary cost runs directly; its result is the report. e.g. Orders -> group(region) -> aggregate(total = sum(amount))."
-  confirm_first: "Clear but not reversible — any write (UPDATE / DELETE / INSERT), or a read whose cost is itself unrecoverable (e.g. a full scan of a very large table). Render the operation or read shape."
+  confirm_first: "Clear but not reversible — a write that fails RV1, RV2, or RV3 (./semantics.md says how each write is tested), or a read beyond ordinary cost (e.g. a full scan of a very large table). Render the operation or read shape."
+  leading_reading: "Not clear, but the user's own words or an earlier choice favor one reading, and that reading is reversible. Run it and state the assumption. A `recommended` entry in ./dictionary.yaml is not such a ground."
   disambiguate: "Not clear — a vague argument (e.g. 高價值客戶) or an ambiguous operation. See the triggers below."
   note: "A reversible bulk UPDATE runs directly + reports — render `report_formats.operation`. Scale alone does not force a confirmation; only irreversibility does."
 
@@ -299,8 +353,8 @@ disambiguation_triggers:
     trigger: "Implicit Aggregation"
     taxonomy: "argument_vagueness"
     examples:
-      - "各區的銷售"
-      - "每月營收"
+      - "各區的訂單金額"
+      - "每個客戶的評分"
     resolution: |
       您要的「{metric}」是：
       1. 總和 (sum)
@@ -335,7 +389,7 @@ dictionary_usage:
 
     AI should use dictionary entries to:
     - Recognize synonyms
-    - Apply default definitions
+    - Order the options of a question, the `recommended` one first
     - Suggest operationalizations
 
 # Schema Integration
@@ -382,24 +436,31 @@ schema_integration:
       - aggregation_mapping: Common business terms to aggregation operations
 
   example_with_schema:
-    description: "Example of schema-aware confirmation"
-    user_input: "找評分最高的產品"
-    confirmation: |
-      根據 reviews 表，我理解您要的是：
+    description: "Example of a schema-aware query: clear and cheap, so it runs and shows what was run"
+    user_input: "找平均評分最高的10個產品"
+    output: |
+      [結果表格]
+
+      根據 reviews 表執行：
 
       reviews
         -> group(product_id)
         -> aggregate(avg_rating = mean(rating))
         -> sort(avg_rating desc)
-        -> limit({N})
+        -> limit(10)
 
       可用欄位：review_id, product_id, rating, review_date, review_text
       （product_id 對應您說的「產品」）
 
-      這樣對嗎？
-
 # Version History
 changelog:
+  - version: "6.0.0"
+    date: "2027-01-01"
+    changes:
+      - "Operation report gains the undo and assumption lines; new read_with_notes report and pre_confirmed record."
+      - "A write is no longer irreversible by definition; semantics.md says how each is tested."
+      - "A dictionary's `recommended` definition orders the options of a question; it does not answer it."
+
   - version: "4.0.0"
     date: "2026-05-19"
     changes:
