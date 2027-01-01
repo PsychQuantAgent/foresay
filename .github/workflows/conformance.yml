@@ -7,9 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install pyyaml
-      - run: python3 scripts/check-conformance.py
-      - run: python3 scripts/check-index.py
+      # Swift comes with the ubuntu-latest image.
+      - run: swift --version
+      - run: swift test --package-path scripts
+      - run: swift run --package-path scripts foresay-check conformance
+      - run: swift run --package-path scripts foresay-check index

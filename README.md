@@ -104,9 +104,9 @@ foresay/
 │   ├── meta/                #   MP-tier foundational axioms
 │   └── pragmatics/          #   P-tier language-usage principles
 │
-├── scripts/
-│   ├── check-conformance.py # core self-consistency check (run in CI)
-│   └── check-index.py       # catalog INDEX ↔ files ↔ frontmatter check (run in CI)
+├── scripts/                # the checks, a Swift package (run in CI)
+│   ├── Sources/ForesayChecks/   # core self-consistency; catalog INDEX ↔ files ↔ frontmatter
+│   └── Tests/
 │
 ├── docs/
 │   ├── concept.md           # whitepaper — §4 is the function/argument model
@@ -152,6 +152,17 @@ The shape Foresay fits: a **vague natural-language request that triggers an
 operation with real consequences** — data queries, bulk updates, file or
 email operations, anything irreversible at scale. Skip it for precise,
 single-resource, read-only actions.
+
+## Checking a Change
+
+Needs Swift 6 (on macOS it comes with Xcode; for Linux and Windows see
+[swift.org/install](https://www.swift.org/install/)). From the repository root:
+
+```bash
+swift run --package-path scripts foresay-check conformance
+swift run --package-path scripts foresay-check index
+swift test --package-path scripts
+```
 
 ## Issue Numbers in These Files
 

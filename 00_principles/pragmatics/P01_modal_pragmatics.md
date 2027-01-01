@@ -57,7 +57,7 @@ behavior the reader is entitled to rely on.
 ## Where this bites in Foresay
 
 - `residue.rule`'s "the rendering MUST append" is a blocking obligation —
-  `check-conformance.py` treats its structural preconditions as failures,
+  `foresay-check conformance` treats its structural preconditions as failures,
   not warnings.
 - A confirmation's "[Warning: this action cannot be undone.]" is epistemic
   KNOW — if it turns out to be reversible, the confirmation *lied*, which is
