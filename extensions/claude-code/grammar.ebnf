@@ -16,8 +16,8 @@ OperationName         ::= GrantableAct | OtherAct
 
 GrantableAct          ::= 'push_branch' | 'push_default_branch' | 'merge_pull_request'
                         | 'delete_merged_branch' | 'create_issue' | 'create_comment'
-                        | 'edit_own_text' | 'close_issue' | 'set_label' | 'upload_file'
-                        | 'publish_release' | 'deploy'
+                        | 'edit_own_text' | 'close_issue' | 'set_label'
+                        | 'upload_unlisted' | 'upload_file' | 'publish_release' | 'deploy'
 
 OtherAct              ::= /* any other act, named in plain words; never granted */
 

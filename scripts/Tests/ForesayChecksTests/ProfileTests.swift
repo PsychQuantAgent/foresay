@@ -40,23 +40,33 @@ private func problems(_ text: String) throws -> [String] {
         ("foresay: \"6.1.0\"", "foresay: \"7.0.0\"", "another major version, or newer"),
         ("foresay: \"6.1.0\"", "foresay: \"6.99.0\"", "another major version, or newer"),
         ("foresay: \"6.1.0\"", "foresay: latest", "is not a version"),
-        ("host: claude-code", "host: relational", "not an extension with `grantable_acts`"),
-        ("host: claude-code", "host: ../core", "not an extension with `grantable_acts`"),
+        ("host: claude-code", "host: relational", "has no `grantable_acts` to name"),
+        ("host: claude-code", "host: ../core", "not a directory under extensions/"),
         ("  - deploy\n", "  - send_message\n", "`pre_confirmable_acts` names `send_message`"),
         ("act: create_issue", "act: send_message", "is not one of the extension's `grantable_acts`"),
         ("id: push-topic-branch", "id: merge-after-pipeline", "more than one grant with the id"),
         ("checked_by: program", "checked_by: probably", "not `program` or `judgment`"),
-        ("        check: \"gh repo view {repo} --json viewerPermission\"\n", "", "names no `check`"),
+        ("        check: \"the upload tool refuses any visibility other than unlisted\"\n", "", "names no `check`"),
         ("checked_by: program", "checked_by: judgment", "has a `check`, so it is checked by a program"),
         ("date: \"2027-01-02\"", "date: \"2027-02-30\"", "not a date like"),
         ("date: \"2027-01-02\"", "date: soon", "not a date like"),
         ("    reason: \"The requester starts", "    why: \"The requester starts", "unknown field `why`"),
         ("    reason: \"The requester starts", "    why: \"The requester starts", "standing_grants[4].reason` is missing"),
-        ("    delivers: false", "    delivers: maybe", "must be true or false"),
-        ("    delivers: false", "    delivers: false\n    unreviewed: \"x\"", "only for a grant that delivers"),
-        ("    delivers: false", "    delivers: true", "needs exactly one of"),
-        ("    delivers: false", "    delivers: true\n    unreviewed: \"x\"", "does not allow `upload_file` to deliver unreviewed"),
-        ("act: upload_file", "act: deploy", "`deploy` always delivers"),
+        ("    delivers: true\n    unreviewed: \"A topic", "    delivers: maybe\n    unreviewed: \"A topic", "must be true or false"),
+        ("    delivers: true\n    unreviewed: \"A topic", "    delivers: yes\n    unreviewed: \"A topic", "must be true or false"),
+        ("    delivers: true\n    unreviewed: \"A topic", "    delivers: false\n    unreviewed: \"A topic", "only for a grant that delivers"),
+        ("    independent_check:\n", "    unreviewed: \"x\"\n    independent_check:\n", "needs exactly one of"),
+        ("act: upload_unlisted", "act: upload_file", "does not allow `upload_file` to deliver unreviewed"),
+        ("    delivers: true\n    unreviewed: \"The recording is the requester's own, and the requester made the cut. It reaches nobody until the link is shared.\"\n", "    delivers: false\n", "`upload_unlisted` always delivers"),
+        ("other_family: \"one", "other_family: none\n    # \"one", "then it is not an independent check"),
+        ("id: push-topic-branch", "id: \"push\\nUndo: x\"", "only lower-case letters"),
+        ("id: push-topic-branch", "id: pu\u{0455}h", "only lower-case letters"),
+        ("date: \"2027-01-02\"", "date: \"\u{FF12}\u{FF10}\u{FF12}\u{FF17}-01-02\"", "not a date like"),
+        ("foresay: \"6.1.0\"", "foresay: \"+6.+1.-0\"", "is not a version"),
+        ("incidental_text:\n", "undo_window_hours: 010\nincidental_text:\n", "must be a whole number above 0"),
+        ("incidental_text:\n", "undo_window_hours: 24:00\nincidental_text:\n", "must be a whole number above 0"),
+        ("    reason: \"The requester starts", "    !note conditions: [{text: \"only private\", checked_by: judgment}]\n    reason: \"The requester starts", "`conditions` more than once"),
+        ("    reason: \"The requester starts", "    !x delivers: false\n    reason: \"The requester starts", "`delivers` more than once"),
         ("act: push_branch", "act: push_default_branch", "does not allow `push_default_branch` to deliver unreviewed"),
         ("      tests: \"the repository's CI\"\n", "", "independent_check.tests` is missing"),
         ("incidental_text:\n  - \"commit message\"", "incidental_text: []", "must be a list of texts that is not empty"),
@@ -69,6 +79,29 @@ private func problems(_ text: String) throws -> [String] {
         try #require(text.contains(old))
         let found = try problems(text.replacingOccurrences(of: old, with: new))
         #expect(found.contains { $0.contains(expected) }, "\(found)")
+    }
+
+    /// Found in review: the parser took `!!merge host` for a second key, and a
+    /// second reading of the text then merged a grant without conditions.
+    @Test func taggedMergeKeyIsRefused() throws {
+        let found = try problems("""
+            foresay: "6.1.0"
+            host: claude-code
+            !!merge host:
+              standing_grants:
+                - {id: x, act: deploy, conditions: [], delivers: true, reason: "", date: "2027-01-02"}
+            """)
+        #expect(found.contains { $0.contains("`host` more than once") }, "\(found)")
+    }
+
+    @Test(arguments: ["standing_grants", "incidental_text"])
+    func taggedKeyIsNotReadAsAbsent(field: String) throws {
+        let text = try read(Self.example).replacingOccurrences(of: "\n\(field):", with: "\n!x \(field):")
+        #expect(try problems(text) != [])
+    }
+
+    @Test func profileWithoutActsNeedsNoGrantableActs() throws {
+        #expect(try problems("foresay: \"6.1.0\"\nhost: relational\nundo_window_hours: 48\n") == [])
     }
 
     @Test func emptyFileIsInvalid() throws {

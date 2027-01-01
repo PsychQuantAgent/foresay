@@ -42,21 +42,22 @@ public struct ProfileCheck {
         }
         let structure = structureProblems(node, fields: ProfileField.profile, path: "profile")
         guard structure.isEmpty else { return .invalid(structure) }
-        let profile: HostProfile
-        do {
-            profile = try YAMLDecoder().decode(HostProfile.self, from: text)
-        } catch {
-            return .invalid(["the profile cannot be read: \(error)"])
+        guard let profile = node.flatMap(HostProfile.init) else {
+            return .invalid(["the profile cannot be read in one way only."])
         }
         let problems = try rules(profile)
         return problems.isEmpty ? .valid(profile) : .invalid(problems)
     }
 
     private func rules(_ profile: HostProfile) throws -> [String] {
-        guard let acts = try grantableActs(of: profile.host) else {
-            return ["`host` is `\(profile.host)`, which is not an extension with `grantable_acts`."]
-        }
         let grants = profile.standingGrants ?? []
+        guard isExtension(profile.host) else {
+            return ["`host` is `\(profile.host)`, which is not a directory under extensions/."]
+        }
+        let acts = try grantableActs(of: profile.host)
+        guard let acts = acts ?? (grants.isEmpty && profile.preConfirmableActs == nil ? [:] : nil) else {
+            return ["`host` is `\(profile.host)`, whose extension has no `grantable_acts` to name."]
+        }
         let ids = Dictionary(grouping: grants, by: \.id).filter { $0.value.count > 1 }.keys.sorted()
         return try versionProblems(profile.foresay)
             + (profile.preConfirmableActs ?? []).filter { acts[$0] == nil }.map {
@@ -83,9 +84,8 @@ public struct ProfileCheck {
     }
 
     private func versionNumbers(_ text: String) -> [Int]? {
-        let parts = text.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
-        let numbers = parts.compactMap { $0 }
-        return parts.count == 3 && numbers.count == 3 && numbers.allSatisfy { $0 >= 0 } ? numbers : nil
+        guard text.wholeMatch(of: /[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}/) != nil else { return nil }
+        return text.split(separator: ".").compactMap { Int($0) }
     }
 
     private func grantProblems(
@@ -94,10 +94,23 @@ public struct ProfileCheck {
         let name = "grant `\(grant.id)`"
         let conditions = grant.conditions.flatMap { conditionProblems($0, in: name) }
         let date = isDate(grant.date) ? [] : ["\(name): `date` is `\(grant.date)`, not a date like 2027-01-31."]
+        let id = grant.id.wholeMatch(of: /[a-z0-9][a-z0-9-]*/) != nil
+            ? [] : ["\(name): `id` may hold only lower-case letters, digits, and hyphens."]
+        let fields = conditions + date + id + checkProblems(grant.independentCheck, name: name)
         guard let act = acts[grant.act] else {
-            return conditions + date + ["\(name): `\(grant.act)` is not one of the extension's `grantable_acts`."]
+            return fields + ["\(name): `\(grant.act)` is not one of the extension's `grantable_acts`."]
         }
-        return conditions + date + deliveryProblems(grant, act: act, name: name)
+        return fields + deliveryProblems(grant, act: act, name: name)
+    }
+
+    /// Only `tests` may say `none`: a check that nobody makes is no check.
+    private func checkProblems(_ check: HostProfile.IndependentCheck?, name: String) -> [String] {
+        guard let check else { return [] }
+        return [
+            ("reviewers", check.reviewers), ("other_family", check.otherFamily),
+            ("verdict_read_by", check.verdictReadBy),
+        ].filter { $0.1.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "none" }
+            .map { "\(name): `independent_check.\($0.0)` is `none`; then it is not an independent check." }
     }
 
     /// SG5: what delivers is checked by someone else, or says why not.
@@ -135,23 +148,27 @@ public struct ProfileCheck {
 
     /// A day that exists, written YYYY-MM-DD.
     private func isDate(_ text: String) -> Bool {
-        guard text.wholeMatch(of: /\d{4}-\d{2}-\d{2}/) != nil else { return false }
+        guard text.wholeMatch(of: /[0-9]{4}-[0-9]{2}-[0-9]{2}/) != nil else { return false }
         let parts = text.split(separator: "-").compactMap { Int($0) }
         let components = DateComponents(
             calendar: Calendar(identifier: .gregorian), year: parts[0], month: parts[1], day: parts[2])
         return components.isValidDate
     }
 
-    /// nil when the host is no extension, or its extension offers no grants.
+    private func isExtension(_ host: String) -> Bool {
+        host.wholeMatch(of: /[a-z0-9][a-z0-9-]*/) != nil
+            && exists(root.appendingPathComponent("extensions/\(host)/protocol.yaml"))
+    }
+
+    /// nil when the extension offers no grants.
     private func grantableActs(of host: String) throws -> [String: GrantableAct]? {
-        guard host.wholeMatch(of: /[a-z0-9][a-z0-9-]*/) != nil else { return nil }
         let url = root.appendingPathComponent("extensions/\(host)/protocol.yaml")
-        guard exists(url), let acts = try parseYAML(readText(url), name: url.path)?.value("grantable_acts")
+        guard let acts = try parseYAML(readText(url), name: url.path)?.value("grantable_acts")
         else { return nil }
         let pairs = try acts.sortedKeys.map { name -> (String, GrantableAct) in
             let delivers = acts.value(name)?.value("delivers")?.text
             guard let delivers, ["always", "depends"].contains(delivers),
-                let unreviewed = acts.value(name)?.value("unreviewed")?.bool
+                let unreviewed = acts.value(name)?.value("unreviewed")?.strictBool
             else {
                 throw CheckError(description: "extensions/\(host): `\(name)` has no valid `delivers` and `unreviewed`")
             }

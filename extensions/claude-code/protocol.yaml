@@ -50,7 +50,7 @@ grantable_acts:
     delivers: depends
     unreviewed: true
   create_comment:
-    description: "Comment on an issue or a pull request."
+    description: "Comment on an issue or a pull request, not as a reply to another person."
     delivers: depends
     unreviewed: true
   edit_own_text:
@@ -65,8 +65,12 @@ grantable_acts:
     description: "Add or remove a label or a milestone, or assign the requester."
     delivers: depends
     unreviewed: true
+  upload_unlisted:
+    description: "Upload a file to the requester's own account so that only someone with the link can open it, and give the link to nobody but the requester."
+    delivers: always
+    unreviewed: true
   upload_file:
-    description: "Upload a file to the requester's own account at a service."
+    description: "Upload a file to the requester's own account at a service, with any other visibility."
     delivers: depends
     unreviewed: false
   publish_release:
@@ -78,7 +82,10 @@ grantable_acts:
     delivers: always
     unreviewed: false
 
-# Left out on purpose: sending a message to a person, submitting a form to a third
+# An act that sets off another one counts as that one too (core SG3): a label or a
+# comment that starts a merge needs a grant for the merge.
+#
+# Left out on purpose: sending a message or a reply to a person, submitting a form to a third
 # party, spending money, mentioning a person with @, force pushes, and deleting data
 # that has no copy. No grant and no request covers them: they take the confirm
 # branch every time.

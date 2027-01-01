@@ -69,7 +69,9 @@ IncidentalText        ::= /* text of a kind the host declared, e.g. the commit m
 RequestWords          ::= /* a verbatim quotation from the request */
 
 /* The grant, the act as it will run, and the conditions found to hold. */
-StandingGrantRecord   ::= 'Standing grant:' GrantId ',' Date 'Act:' Action 'on' Target ['with' ParameterList] 'affecting' Scope 'Conditions met:' Conditions
+StandingGrantRecord   ::= 'Standing grant:' GrantId ',' Date 'Act:' Action 'on' Target ['with' ParameterList] 'affecting' Scope 'Conditions met:' Conditions [ContentCheckLine]
+ContentCheckLine      ::= '[Content check:' (ReviewersAndVerdict | 'accepted unreviewed') ']'
+ReviewersAndVerdict   ::= /* who reviewed this run's content, which of them is a human or of another model family, and the verdict */
 GrantId               ::= /* the id of an entry in the host profile */
 Date                  ::= /* the date of that entry */
 Conditions            ::= /* each condition, and how it was found to hold */

@@ -22,7 +22,7 @@ another one has equivalents.
 | `edit_own_text` | Update an issue, a pull request, or a comment (same three pages) |
 | `set_label` | [Labels](https://docs.github.com/en/rest/issues/labels) |
 | `publish_release` | [Releases](https://docs.github.com/en/rest/releases/releases), or `git push <remote> <tag>` |
-| `upload_file` | the upload operation of the named service |
+| `upload_unlisted`, `upload_file` | the upload operation of the named service |
 | `deploy` | the deploy operation of the named service |
 
 ## When an act is reversible
@@ -35,17 +35,24 @@ Core's RV1–RV3 (`../../core/protocol.yaml` `workflow.reversible`), applied to 
 | `delete_merged_branch` | as above | push the same commit again; the host has recorded its hash |
 | `create_issue`, `create_comment`, `edit_own_text`, `close_issue`, `set_label` | as above; watchers of the repository are notified | an issue or comment can be deleted or edited back, if the host kept the old text |
 | `upload_file` | passes when nobody else can open the file and nobody is notified | delete the upload |
+| `upload_unlisted` | fails: whoever gets the link can open the file, and the host does not control where a link goes | — |
 | `publish_release`, `deploy` | fails: others are told to use it | — |
 
 Who can read a repository is a fact to look up before the act, not to assume from its
-name. A private repository in an organization has other readers.
+name. A list of collaborators is not enough: a public repository can have none. A
+private repository in an organization has other readers.
+
+What an act sets off belongs to the act. Before a push, a merge, a label, or a
+comment, look for what listens to it: workflows, Pages, bots, and services outside
+the repository that deploy from a branch.
 
 ## Pre/post-conditions the confirmation MUST surface
 
 - **The target in full**: owner, repository, and branch or number.
 - **What is sent**: for a push or a merge, the list of commits. New commits since the
   confirmation are scope that has grown.
-- **Who can see it afterwards.**
+- **Who can see it afterwards**: in the `Not reversible` line when RV1 fails, and with
+  the parameters otherwise.
 
 ## Limits
 

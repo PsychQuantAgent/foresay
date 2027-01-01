@@ -1,6 +1,6 @@
 # Foresay: A Confirmation Protocol for Human-AI Communication
 
-> **Version**: 1.2 (Whitepaper) — describes Foresay v6.0
+> **Version**: 1.2 (Whitepaper) — describes Foresay v6.1
 > **Date**: 2026-05-19 (§4 added; re-scope)
 > **Status**: Draft
 
@@ -158,6 +158,7 @@ with {parameters}
 affected {scope}
 
 Undo: {undo}
+[Under standing grant: {grant_id}]
 [Assumed: {reading}, because {ground}. Other readings: {alternatives}]
 [Not operationalized — you confirm this yourself: {residue}]
 ```

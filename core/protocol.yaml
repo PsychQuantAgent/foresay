@@ -180,7 +180,7 @@ record_format_shapes:
     rule: |
       Written before the act runs. The Incidental line shows text of the kinds
       listed in host_declaration.incidental_text. If anything else was added, PC3
-      does not hold and the act takes the confirm branch.
+      does not hold, and this record cannot be written.
 
   standing_grant:
     purpose: "State, before an irreversible act runs, which standing grant covers it and that its conditions were tested for this run."
@@ -190,11 +190,13 @@ record_format_shapes:
       with {parameters}
       affecting {scope}
       Conditions met: {conditions}
+      [Content check: {content_check}]
     rule: |
       Written before the act runs, after every condition was tested for this run.
-      The Conditions line names each condition and how it was found to hold; for an
-      act that delivers, it also names the independent check, or says that the
-      grant accepts the act unreviewed.
+      The Conditions line names each condition and how it was found to hold. The
+      Content check line is there when the act delivers: it names the reviewers of
+      this run, which of them is a human or of another model family, and their
+      verdict, or it says that the grant accepts the act unreviewed.
 
 # Residue — a RULE, not a shape.
 # Lived at `confirmation_format_shapes.residue` until 5.0.0. It was moved out
@@ -253,7 +255,7 @@ undo:
   rule: |
     A report of an operation MUST say how to undo it. After a reversible run it
     names the step that passed RV3, and the deadline if that step expires. After
-    an irreversible run, whether it was confirmed or pre-confirmed, it says
+    an irreversible run, whether it was confirmed, pre-confirmed, or granted, it says
     "not possible, {reason}"; where an undo may exist but was not verified it says
     "not verified, {step}"; and where one exists all the same (the act failed only
     on its cost or on a short deadline), it names the step and the deadline.
@@ -355,8 +357,8 @@ workflow:
       An argument the request does not mention is an open parameter, not a second
       reading, unless a disambiguation trigger of the extension covers it. The host states the value it chose: in the confirmation, in the
       report, or beside the result of a read. For an irreversible act a value the
-      host chose, other than incidental text, is excess under PC3, so the act
-      takes the confirm branch.
+      host chose, other than incidental text, is excess under PC3, so the request
+      does not pre-confirm the act.
     rationale: |
       No probability is involved. A host has no calibrated estimate of how likely
       a reading is, and two hosts could not compare theirs. Whether two readings
@@ -451,13 +453,13 @@ workflow:
     conditions:
       - id: "SG1"
         name: "clarity"
-        rule: "`clarity` holds. A leading reading does not satisfy it."
+        rule: "`clarity` holds. A leading reading does not satisfy it. That the request does not mention the granted act is not a second reading: the act is then tested under SG2."
       - id: "SG2"
         name: "asked-for work"
-        rule: "The act serves work the requester asked for. A grant removes the question, not the need for a request. Where the requester says to ask, to wait, or to leave the act out, that prevails over the grant."
+        rule: "The act serves work the requester asked for, or records something found while doing it, where the grant says that it covers that. A grant removes the question, not the need for a request. Where the requester says to ask, to wait, or to leave the act out, that prevails over the grant."
       - id: "SG3"
         name: "named act"
-        rule: "The act is the one the grant names, from the extension's list of grantable acts. An act that only resembles it is not covered."
+        rule: "The act is the one the grant names, from the extension's list of grantable acts. An act that only resembles it is not covered. Where the act sets off another one (a label that starts a merge, a merge that deploys), it is covered only if the other act is covered too."
       - id: "SG4"
         name: "conditions"
         rule: "Every condition of the grant holds for this run. One marked `program` is decided by the check it names, one marked `judgment` by the host. A condition that cannot be determined does not hold."
@@ -476,11 +478,16 @@ workflow:
       used.
     revocation: |
       The requester withdraws a grant by removing it, or by saying so, which takes
-      effect at once. Grants do not expire by themselves; each carries its date and
-      its reason so that the requester can judge whether it still fits.
+      effect at once; the host then removes the entry from the profile. The host
+      reads and validates the profile again before each granted act, so that a
+      withdrawn grant is not used from memory. Grants do not expire by themselves;
+      each carries its date and its reason so that the requester can judge whether
+      it still fits.
     delegation: |
-      A host tests a grant itself, against a profile it can read. Being told that a
-      grant exists is not a grant.
+      A host tests a grant itself, against a profile it can read and against the
+      original request, which the delegated task carries verbatim. Without that
+      request SG1 and SG2 do not hold. Being told that a grant exists is not a
+      grant.
     rationale: |
       PC3 keeps text the requester has not read from reaching others. A grant does
       not look at the request, so for acts that deliver something else has to
@@ -526,13 +533,14 @@ host_declaration:
     the undo. Accepting compensation does not open the write schema (Foresay R01).
   pre_confirmable_acts: |
     A host MUST list, as a closed enumeration, the acts a request may
-    pre-confirm; an act outside the list takes the confirm branch. By default an
+    pre-confirm; an act outside the list is not pre-confirmed. By default an
     act whose payload reaches a party other than the requester (a message, a
     submission, a post that others read) is outside the list.
   standing_grants: |
     The grants the requester has given, as a closed list. Only the requester gives
-    a grant: an agent may draft one, and it counts once the requester has approved
-    its text.
+    a grant. An agent may draft one, outside the profile. Adding an entry to the
+    profile, or loosening one, always takes the confirm branch, also where the
+    file could be changed back: what runs under it in the meantime could not.
   profile: |
     A host that offers standing grants MUST keep its declarations in a host
     profile, in the format of ./host-profile.md. A profile that cannot be read or

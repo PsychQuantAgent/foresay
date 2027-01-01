@@ -54,15 +54,22 @@ struct ProfileField: Sendable {
     ]
 }
 
-/// Problems with the shape of `node`: fields that are missing, unknown, empty, or
-/// of the wrong kind. `path` is where the node is, for the messages.
+/// Problems with the shape of `node`: fields that are missing, unknown, repeated,
+/// empty, or of the wrong kind. `path` is where the node is, for the messages.
+///
+/// YAML lets a key carry a tag, and the parser then takes `a` and `!x a` for two
+/// keys. Both read as `a`, so a repeated text is an error, and `value` finds only
+/// the key without a tag.
 func structureProblems(_ node: Node?, fields: [ProfileField], path: String) -> [String] {
     guard let mapping = node?.mapping else { return ["`\(path)` is not a mapping of fields."] }
     let names = mapping.keys.map { $0.text ?? "?" }
     let unknown = names.filter { name in !fields.contains { $0.name == name } }.sorted().map {
         "`\(path)` has an unknown field `\($0)`."
     }
-    return unknown + fields.flatMap { field -> [String] in
+    let repeated = Dictionary(grouping: names, by: { $0 }).filter { $0.value.count > 1 }.keys.sorted().map {
+        "`\(path)` has the field `\($0)` more than once."
+    }
+    return unknown + repeated + fields.flatMap { field -> [String] in
         let place = "\(path).\(field.name)"
         guard names.contains(field.name) else {
             return field.required ? ["`\(place)` is missing."] : []
@@ -76,9 +83,9 @@ private func kindProblems(_ node: Node?, kind: ProfileField.Kind, path: String) 
     case .text:
         return isFilled(node) ? [] : ["`\(path)` must be a text that is not empty."]
     case .bool:
-        return node?.bool == nil ? ["`\(path)` must be true or false."] : []
+        return node?.strictBool == nil ? ["`\(path)` must be true or false."] : []
     case .positiveInteger:
-        return (node?.int ?? 0) > 0 ? [] : ["`\(path)` must be a whole number above 0."]
+        return node?.strictPositiveInteger == nil ? ["`\(path)` must be a whole number above 0."] : []
     case .texts:
         let items = node?.sequence.map(Array.init) ?? []
         return !items.isEmpty && items.allSatisfy(isFilled)
@@ -92,6 +99,20 @@ private func kindProblems(_ node: Node?, kind: ProfileField.Kind, path: String) 
         return items.enumerated().flatMap { index, item in
             structureProblems(item, fields: fields, path: "\(path)[\(index + 1)]")
         }
+    }
+}
+
+extension Node {
+    /// `true` and `false`, and none of YAML's other spellings.
+    var strictBool: Bool? {
+        guard scalar?.style == .plain else { return nil }
+        return text.flatMap(Bool.init)
+    }
+
+    /// Plain decimal digits: YAML also reads `010` as 8 and `24:00` as 1440.
+    var strictPositiveInteger: Int? {
+        guard let text, text.wholeMatch(of: /[1-9][0-9]*/) != nil else { return nil }
+        return Int(text)
     }
 }
 

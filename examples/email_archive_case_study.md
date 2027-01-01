@@ -267,7 +267,8 @@ spec; v2.9.0's stress test caught 3 false positives the v2.7.0 design
 Since 6.0.0 this covers every phase except one. Before an irreversible operation
 (emptying the Trash, sending), a completed task is not enough: the host needs the
 confirmation and its answer on record, a tool-level approval, or the
-pre-confirmed record (`core/protocol.yaml` `enforcement`).
+record of a pre-confirming request or a standing grant (`core/protocol.yaml`
+`enforcement`).
 
 ### 5. Skip-with-reason > silent skip
 

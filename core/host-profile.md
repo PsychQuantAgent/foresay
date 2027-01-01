@@ -12,9 +12,13 @@ part of this repository. An example is
 swift run --package-path scripts foresay-check profile <file> --root .
 ```
 
-Exit code 0: the profile is valid, and standard output is the profile as JSON. Exit
-code 1: it is not, standard output is empty, and standard error lists why. A profile
-that is not valid grants nothing. Anything that loads a profile reads this JSON and
+| Exit code | Meaning | Standard output |
+|---|---|---|
+| 0 | The profile is valid. | The profile as JSON. |
+| 1 | It is not. Standard error lists why. | Empty. |
+| 2 | The check could not run: the file cannot be read as UTF-8 text, or the arguments are wrong. | Empty. |
+
+Anything but 0 grants nothing. Anything that loads a profile reads this JSON and
 does not parse the YAML itself, so that there is one reading of the format.
 
 ## Top level
@@ -22,7 +26,7 @@ does not parse the YAML itself, so that there is one reading of the format.
 | Field | Required | Meaning |
 |-------|----------|---------|
 | `foresay` | yes | The protocol version it was written for. Its major version must be this repository's, and it must not be newer. |
-| `host` | yes | The extension that names the acts: a directory under `extensions/`. |
+| `host` | yes | A directory under `extensions/`. A profile that names acts needs an extension with `grantable_acts`. |
 | `prevails_over` | no | Other rules in the host's context that this profile prevails over, each named so that a reader can find it. |
 | `undo_window_hours` | no | How long an undo must last. 24 when absent. |
 | `ordinary_cost` | no | What a request may spend without asking. |
@@ -32,7 +36,8 @@ does not parse the YAML itself, so that there is one reading of the format.
 | `standing_grants` | no | Permissions given in advance. |
 
 A field that is not in these tables is an error, so that a misspelled condition does
-not pass unnoticed.
+not pass unnoticed. So is a field that appears twice. `true` and `false` are written
+out, and numbers are plain digits.
 
 ## `reversible_operations`
 
@@ -47,7 +52,7 @@ not pass unnoticed.
 
 | Field | Required | Meaning |
 |-------|----------|---------|
-| `id` | yes | Unique in the profile. The record and the report name it. |
+| `id` | yes | Unique in the profile; lower-case letters, digits, and hyphens. The record and the report name it. |
 | `act` | yes | One act from the extension's `grantable_acts`. |
 | `conditions` | yes | At least one. |
 | `delivers` | yes | `true` when the act fails RV1 under these conditions. |
@@ -75,10 +80,11 @@ is `false`, neither is present.
 | `reviewers` | yes | Who reviews. None of them wrote the content. |
 | `other_family` | yes | Which of them is a human or a model of another family than the author. |
 | `verdict_read_by` | yes | The program that reads the verdict. |
-| `tests` | yes | The tests or CI that must also pass, or `none` where the content has none. |
+| `tests` | yes | The tests or CI that must also pass, or `none` where the content has none. The other three cannot be `none`. |
 
 ## What validation does not show
 
 It shows that the profile is complete and uses acts the extension allows. It does not
 show that a condition is strict enough, that a named check does what its text says,
-or that the requester approved the grant. Those are for the requester to read.
+or that the requester approved the grant. Those are for the requester to read, before
+an entry is added or loosened (`protocol.yaml` `host_declaration.standing_grants`).

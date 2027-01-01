@@ -1,3 +1,5 @@
+import Yams
+
 /// A host profile that passed validation, as it is printed for other programs.
 /// The format is described in core/host-profile.md.
 public struct HostProfile: Codable, Equatable, Sendable {
@@ -68,4 +70,84 @@ public struct HostProfile: Codable, Equatable, Sendable {
         case reversibleOperations = "reversible_operations"
         case standingGrants = "standing_grants"
     }
+}
+
+// Read from the node that `structureProblems` accepted, not from the text again:
+// a second reading of the YAML could find something else in it. The memberwise
+// values are nil only for a field that the structure allows to be absent, so a nil
+// here means that the two disagree, and the profile is refused.
+
+extension HostProfile {
+    init?(_ node: Node) {
+        guard let foresay = node.value("foresay")?.text, let host = node.value("host")?.text,
+            let operations = list(node.value("reversible_operations"), ReversibleOperation.init(node:)),
+            let grants = list(node.value("standing_grants"), StandingGrant.init(node:))
+        else { return nil }
+        self.foresay = foresay
+        self.host = host
+        prevailsOver = texts(node.value("prevails_over"))
+        undoWindowHours = node.value("undo_window_hours")?.strictPositiveInteger
+        ordinaryCost = node.value("ordinary_cost")?.text
+        incidentalText = texts(node.value("incidental_text"))
+        preConfirmableActs = texts(node.value("pre_confirmable_acts"))
+        reversibleOperations = node.value("reversible_operations").map { _ in operations }
+        standingGrants = node.value("standing_grants").map { _ in grants }
+    }
+}
+
+extension HostProfile.Condition {
+    init?(node: Node) {
+        guard let text = node.value("text")?.text, let checkedBy = node.value("checked_by")?.text
+        else { return nil }
+        self.init(text: text, checkedBy: checkedBy, check: node.value("check")?.text)
+    }
+}
+
+extension HostProfile.ReversibleOperation {
+    init?(node: Node) {
+        guard let operation = node.value("operation")?.text, let undo = node.value("undo")?.text,
+            let conditions = list(node.value("conditions"), HostProfile.Condition.init(node:))
+        else { return nil }
+        self.init(
+            operation: operation, undo: undo, compensation: node.value("compensation")?.strictBool,
+            conditions: node.value("conditions").map { _ in conditions })
+    }
+}
+
+extension HostProfile.IndependentCheck {
+    init?(node: Node) {
+        guard let reviewers = node.value("reviewers")?.text,
+            let otherFamily = node.value("other_family")?.text,
+            let verdictReadBy = node.value("verdict_read_by")?.text, let tests = node.value("tests")?.text
+        else { return nil }
+        self.init(reviewers: reviewers, otherFamily: otherFamily, verdictReadBy: verdictReadBy, tests: tests)
+    }
+}
+
+extension HostProfile.StandingGrant {
+    init?(node: Node) {
+        let check = node.value("independent_check")
+        guard let id = node.value("id")?.text, let act = node.value("act")?.text,
+            let conditions = list(node.value("conditions"), HostProfile.Condition.init(node:)),
+            !conditions.isEmpty, let delivers = node.value("delivers")?.strictBool,
+            let reason = node.value("reason")?.text, let date = node.value("date")?.text
+        else { return nil }
+        let independentCheck = check.flatMap(HostProfile.IndependentCheck.init(node:))
+        guard (check == nil) == (independentCheck == nil) else { return nil }
+        self.init(
+            id: id, act: act, conditions: conditions, delivers: delivers,
+            independentCheck: independentCheck, unreviewed: node.value("unreviewed")?.text,
+            reason: reason, date: date)
+    }
+}
+
+private func texts(_ node: Node?) -> [String]? {
+    node?.sequence.map { $0.compactMap(\.text) }
+}
+
+/// Empty when there is no list; nil when an item of it cannot be read.
+private func list<Item>(_ node: Node?, _ read: (Node) -> Item?) -> [Item]? {
+    let items = node?.sequence.map(Array.init) ?? []
+    let values = items.compactMap(read)
+    return values.count == items.count ? values : nil
 }
