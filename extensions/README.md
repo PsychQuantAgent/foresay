@@ -14,9 +14,9 @@ supplies, for that host:
 
 | Artifact | Purpose | Required |
 |----------|---------|----------|
-| `protocol.yaml` | concrete confirmation formats (rendering the core `read` / `operation` / `disambiguation` shapes), a concrete report format (rendering the core `report_format_shapes.operation`), and concrete disambiguation triggers | yes |
+| `protocol.yaml` | concrete confirmation formats (rendering the core `read` / `operation` / `disambiguation` shapes), concrete report formats (rendering the core `report_format_shapes.operation` and `read_with_notes`), a concrete pre-confirmed record (`record_format_shapes.pre_confirmed`), and concrete disambiguation triggers | yes |
 | `grammar.ebnf` | the host's operation grammar — the closed operation set and its syntax | yes |
-| `semantics.md` | formal semantics by citation — each operation mapped to a host operation that already has a specification (see `../core/semantics.md`) | yes |
+| `semantics.md` | formal semantics by citation — each operation mapped to a host operation that already has a specification, and how each is tested for reversibility (see `../core/semantics.md`) | yes |
 | `dictionary.yaml` | host / domain vocabulary — terms, aliases, definitions. When present it is the **centralized reference** for the host's term→operation mappings: rendering and disambiguation consult it rather than each inventing vocabulary (the surviving discipline of legacy rule `NSQL_R01`, per #16) | optional |
 
 An extension's `protocol.yaml` `meta.extends` MUST point at
@@ -37,7 +37,8 @@ An extension's `protocol.yaml` `meta.extends` MUST point at
   is what it owes instead; an extension that renders confirmations but no report
   leaves that branch undefined. There is deliberately **no report
   for a read on a clear request**: its result *is* its report, so there is nothing
-  to render. A read that ran on a leading reading has one, for the assumption. That absence is
+  to render. A read has one only when there is something its result does not show:
+  a value the host chose, an assumption, or residue. That absence is
   stated rather than left silent — an unstated absence is invisible, which is
   how the core carried a report obligation with no report shape until v4.2.0.
 

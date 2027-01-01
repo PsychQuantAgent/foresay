@@ -85,6 +85,10 @@ affecting 247 emails
 Confirm execution?
 ```
 
+(This is the format of that time. Under 6.0.0 a move to Trash has an undo with a
+30-day deadline, so it runs and the report says until when it can be restored;
+emptying the Trash is confirmed.)
+
 ---
 
 ## v2.8.0 — namespace consolidation (orthogonal but related)
@@ -192,7 +196,7 @@ don't mis-attribute them as protocol limitations:
   by Message-ID under Foresay would be pure overhead. But this is *handled*
   by the protocol: `confirmation-triggers.md`-style skip conditions
   (precise identifier, single read-only op, `--no-confirm`) are
-  first-class in the spec. Adopters are expected to define their skip
+  first-class in the spec, for acts that can be undone. Adopters are expected to define their skip
   list, not bypass the protocol entirely.
 
 ## Real protocol-level limitations (worth knowing about)
@@ -288,4 +292,4 @@ omission.
 - che-apple-mail-mcp v2.8.0 — `.claude/.mail/` namespace (orthogonal)
 - che-apple-mail-mcp v2.9.0 — `TaskCreate` enforcement (this case study)
 - issue-driven-dev v2.18.0+ — origin of the Step 0 Bootstrap pattern
-- Foresay v3.1 — schema-aware confirmation protocol (current)
+- Foresay v3.1 — schema-aware confirmation protocol (current at the time)

@@ -36,7 +36,7 @@ where rfm_r >= 4 and rfm_f >= 4 and rfm_m >= 4
 
 ## Example 2: Vague Time Reference
 
-**User**: 看上個月的銷售報告
+**User**: 看上個月的營收總額、訂單數與平均訂單金額
 
 **AI**: 「上個月」可以有不同解釋：
 
@@ -50,7 +50,7 @@ where rfm_r >= 4 and rfm_f >= 4 and rfm_m >= 4
 **AI**: [執行查詢]
 
 ```
-transform Sales to MonthlySalesReport
+transform Sales to MonthlyRevenueReport
 as sum(revenue) as total_revenue,
    count(order_id) as order_count,
    average(order_amount) as avg_order_value
@@ -158,6 +158,6 @@ ordered by last_order_date desc
 3. **Explain each option briefly** - User can make informed choice
 4. **Show what was run** - No hidden assumptions
 5. **Allow iterative refinement** - User can still correct after seeing the result
-6. **Remember the answer** - The next time the user says 「高價值客戶」, their earlier
-   choice is a ground: run on it and state it (`core/protocol.yaml`
-   `workflow.leading_reading`)
+6. **Remember the answer** - Later in the same conversation 「高價值客戶」 means what
+   the user chose, and the request is clear. In a new conversation that choice is a
+   ground: run on it and state it (`core/protocol.yaml` `workflow.leading_reading`)

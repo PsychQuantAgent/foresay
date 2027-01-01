@@ -3,7 +3,7 @@ id: "P01"
 title: "Modal Pragmatics"
 type: "principle"
 date_created: "2026-08-01"
-date_modified: "2026-08-01"
+date_modified: "2027-01-01"
 author: "Claude"
 status: "active"
 related_to:
@@ -59,9 +59,10 @@ behavior the reader is entitled to rely on.
 - `residue.rule`'s "the rendering MUST append" is a blocking obligation —
   `foresay-check conformance` treats its structural preconditions as failures,
   not warnings.
-- A confirmation's "[Warning: this action cannot be undone.]" is epistemic
-  KNOW — if it turns out to be reversible, the confirmation *lied*, which is
-  worse than having gated a reversible action.
+- A confirmation's "[Not reversible: there is no undo]" is epistemic KNOW —
+  if it turns out to be reversible, the confirmation *lied*, which is worse
+  than having gated a reversible action. When the host only failed to verify an
+  undo, it says that instead (`core/protocol.yaml` `gate_reason`).
 - Spec prose that means "we recommend" must say SHOULD. Writing MUST and
   enforcing nothing manufactures exactly the kind of unbacked obligation
   that #10 existed to remove.

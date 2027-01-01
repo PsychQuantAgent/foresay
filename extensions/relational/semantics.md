@@ -48,17 +48,20 @@ These mutate the store.
 Core's RV1–RV3 (`../../core/protocol.yaml` `workflow.reversible`), applied to each
 write. RV1 fails for any of them when a trigger or a downstream job sends
 something to another person, or acts on the change in a way the undo does not
-reverse.
+reverse. RV2 is the cost of the statement, as the host declared it.
 
 | Write | What RV3 needs before the run |
 |-------|-------------------------------|
-| `UPDATE` | the keys and the old values of every affected row, saved where the host can read them back |
-| `DELETE` | a full copy of every affected row, and of the rows a cascade removes |
-| `INSERT` | the keys of the new rows, so that they can be removed; fails where the insert replaces or merges existing rows |
+| `UPDATE` | the keys and old values of every affected row, saved where the host can read them back; where a key changes, the old and the new key, and the rows a cascade changes |
+| `DELETE` | a full copy of every affected row, and of every row a cascade removes or changes |
+| `INSERT` | a way to identify the new rows: known keys, or a statement that returns them; fails where the insert replaces or merges existing rows whose old values were not saved |
 | `CREATE` | nothing of that name existed; the undo is to drop it |
 
-A transaction that is still open passes RV3: the undo is `ROLLBACK`, and the
-deadline is the commit. A backup counts only if the host has checked that it
+`COMMIT` is an act of its own. Inside an open transaction a statement the store can
+roll back may run first, for example to count the rows, because `ROLLBACK` undoes
+it. Before the `COMMIT`, either the row above is met or the change is confirmed.
+Many stores commit `DROP`, `TRUNCATE`, and other schema statements by themselves;
+`ROLLBACK` is no undo there. A backup counts only if the host has checked that it
 exists and contains the affected rows. Any other write statement (`DROP`,
 `TRUNCATE`, `ALTER`) has no row here and is tested each time.
 

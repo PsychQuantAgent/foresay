@@ -12,7 +12,7 @@
 # without asking (core `workflow.leading_reading.not_grounds`).
 
 meta:
-  version: "4.0.0"
+  version: "6.0.0"
   extends: "../../core/protocol.yaml"
   purpose: "Define relational-host terms for human-AI confirmation, not code translation"
   note: |

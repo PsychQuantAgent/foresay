@@ -30,10 +30,11 @@ where date in [2024-11-01, 2024-11-30]
 
 1. **營收金額** (sum of revenue)
 2. **訂單數量** (count of orders)
+3. **銷售件數** (sum of quantity)
 
 您想看的是？
 
-**User**: 數量
+**User**: 訂單數量
 
 **AI**: [執行查詢]
 
@@ -76,7 +77,7 @@ what it assumed.
 
 ## Example 4: A correction after the result
 
-**User**: 各區每月的營收總額
+**User**: 2023 年各區每月的營收總額
 
 **AI**: [執行查詢]
 
@@ -84,12 +85,13 @@ what it assumed.
 transform Sales to RevenueTrend
 as sum(revenue) as monthly_revenue
 grouped by region, month(date)
+where year(date) = 2023
 ordered by month(date) asc
 ```
 
 [結果表格]
 
-**User**: 只看 2024 年的
+**User**: 改成 2024 年
 
 **AI**: [執行查詢]
 
@@ -118,7 +120,7 @@ ClickLog
   -> aggregate(clicks = count(*))
 ```
 
-這會掃描約 40 TB，費用約 US$200，執行後無法退回。要執行嗎？
+無法撤回的原因：會掃描約 40 TB，費用約 US$200，執行後無法退回。要執行嗎？
 
 The request is clear, but the cost is beyond what the host declared as ordinary,
 so it is not reversible (RV2) and is confirmed.

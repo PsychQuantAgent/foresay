@@ -29,6 +29,11 @@ the argument frontier may reach depends on whether the operation can be undone.
   MUST be closed by a declared schema. The set of shapes that can be committed is
   finite, stated, and checkable before the fact.
 
+Here "reversible" and "irreversible" sort *kinds* of operation: a write is on the
+closed side because it can be irreversible. Whether one particular write needs a
+confirmation is a separate question, decided per act by `core/protocol.yaml`
+`workflow.reversible`.
+
 Openness is a liability on the write side and a requirement on the read side.
 Same property, opposite sign, and reversibility is what sets the sign.
 
@@ -82,8 +87,9 @@ another expression, never another verb. This is the concrete form of the claim i
 writing SQL. It reaches it by keeping the *reach* in the argument.
 
 Writes take named operations with declared schemas (`extensions/relational/`
-`INSERT` / `UPDATE` / `DELETE` and their parameters), each gated per
-`confirmation_format_shapes.operation`.
+`INSERT` / `UPDATE` / `DELETE` and their parameters). A write that is not
+reversible in the given case is confirmed first (`core/protocol.yaml`
+`workflow.reversible`); the schema applies to all of them.
 
 In MP02's terms: the name layer stays closed on both sides; the tag layer is open
 for reads and schema-bounded for writes.

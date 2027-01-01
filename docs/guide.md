@@ -8,7 +8,7 @@ A practical guide for implementing the Foresay Confirmation Protocol in AI syste
 
 ### What is Foresay?
 
-Foresay is a **host-agnostic confirmation protocol** for human-AI communication. Instead of executing immediately, the AI presents a structured confirmation — its understanding rendered as a *function* (the operation) over *arguments* (what it acts on) — that the user verifies before anything runs.
+Foresay is a **host-agnostic confirmation protocol** for human-AI communication. The AI first works out what it would do, rendered as a *function* (the operation) over *arguments* (what it acts on). An act that cannot be undone is shown to the user, who verifies it before it runs; one that can be undone runs and is reported.
 
 Foresay is organized as a host-agnostic `core/` plus per-host `extensions/`. The examples in this guide use the **relational extension** (`extensions/relational/`) — SQL-style data queries, the canonical extension and the protocol's original special case. It is how Foresay reaches what SQL reaches without the user writing SQL: the pipeline format renders the query explicitly, and `extensions/relational/semantics.md` cites relational algebra for what it means. The same confirmation workflow applies to every host.
 
@@ -16,7 +16,7 @@ Foresay is organized as a host-agnostic `core/` plus per-host `extensions/`. The
 
 **User says**: "Mark customers inactive if they haven't bought since June 1, 2024"
 
-**Your AI should respond** (no copy of the old values exists, so this cannot be undone):
+**Your AI should respond**:
 
 ```
 I will perform:
@@ -26,7 +26,7 @@ with status = 'inactive'
 where last_purchase_date < '2024-06-01'
 
 This will affect approximately 1,247 records.
-Warning: This action cannot be undone.
+Not reversible: no copy of the old status values exists.
 
 Proceed?
 ```
@@ -39,9 +39,10 @@ Proceed?
 Done:
 
 UPDATE on Customers
+with status = 'inactive'
 affected 1,239 rows
 
-Undo: not possible
+Undo: not possible, the old status values were not saved
 ```
 
 A request that can be undone and has one meaning, such as "show revenue by region
@@ -90,13 +91,13 @@ detailed shapes below. It is a rendering of `workflow`, `enforcement`, and
 
 ```
 adopt(protocol = foresay <version>)
-  scope: all subsequent operations
+  scope: all subsequent operations, one act at a time
   branch:
     not clear            -> disambiguate; then re-dryrun
       but one reading leads, and it is reversible
                          -> run that reading, report it with the assumption
     clear + irreversible -> render confirmation (action / target / parameters /
-                            estimated scope / irreversibility warning),
+                            estimated scope / why it is not reversible),
                             wait for the user, then execute and report, or iterate
       but pre-confirmed  -> write the record, run, report actual scope afterwards
     clear + reversible   -> run directly, report actual scope and the undo
@@ -106,12 +107,15 @@ adopt(protocol = foresay <version>)
                  the requester said earlier, or by a default they chose
                  (a dictionary's recommendation does not count)
   reversible: all three hold; one that cannot be answered counts as failed
-    RV1 nothing delivered  nothing sent or published to anyone else
+    RV1 nothing delivered  nothing sent or published to anyone else, and no
+                           outside process set off that the undo does not reverse
     RV2 ordinary cost      within what the adopter declared as ordinary
-    RV3 verified undo      the undo is named, and checked, before the run
+    RV3 verified undo      the undo is named, and checked, before the run, and
+                           lasts long enough to be used
   before an irreversible run, on record, one per execution: the confirmation
                  and its answer, or a tool-level approval for this execution,
                  or the pre-confirmed record
+  requester: a human; an agent's assent confirms nothing
   pre-confirmed: the act is on the adopter's closed list of acts a request
                  may pre-confirm (by default, no act whose payload reaches
                  anyone other than the requester), and the request itself,
@@ -170,7 +174,7 @@ I will perform:
 with {parameters}
 
 This will affect approximately {N} records.
-[Warning: This action cannot be undone.]
+[Not reversible: {reason}]
 
 Proceed?
 ```
@@ -185,7 +189,7 @@ set status = 'inactive'
 where last_purchase_date < '2024-06-01'
 
 This will affect approximately 1,247 records.
-Warning: This action cannot be undone.
+Not reversible: no copy of the old status values exists.
 
 Proceed?
 ```
@@ -230,18 +234,19 @@ Which do you mean?
 
 ## Report Format Specification
 
-A confirmation comes *before* the run and asks for assent. The traceable branch
-skips it — so what that branch owes is a **report**, which comes *after* the run
-and asks for nothing.
+A confirmation comes *before* the run and asks for assent. A **report** comes
+*after* the run and asks for nothing. Every operation that runs gets one; where the
+confirmation was skipped, it is all the user sees.
 
 ### Operation Report
 
-Use this after an operation that ran without a confirmation gate:
+Use this after every operation, confirmed or not:
 
 ```
 Done:
 
 {action} on {target}
+with {parameters}
 affected {actual_scope}
 
 Undo: {undo}
@@ -255,26 +260,28 @@ Undo: {undo}
 Done:
 
 UPDATE on Orders
+with status = 'reconciled'
 affected 312 rows
 
 Undo: write back the saved order_id and old status
 ```
 
-**State the undo.** The gate was skipped because the act could be undone, so say
-how. After an irreversible act, write "not possible". The Assumed line appears
+**State the undo.** Where the gate was skipped, it was because the act could be
+undone, so say how. After an irreversible act, write "not possible" and why, or
+"not verified" if an undo may exist. The Assumed line appears
 only when the run took a leading reading.
 
 **Report the actual extent, not the estimate.** The operation confirmation says
 "this will affect approximately {N}" — a prediction made before the fact. The
 report states what really happened. Echoing the prediction back is not a trace,
-and the trace is the entire reason the gate could be skipped.
+and the trace is the entire reason a gate could be skipped.
 
-### A query on a clear request has no report
+### A query with nothing to add has no report
 
-Its result *is* its report — the rows come back, and the human sees them. Only a
-query that ran on a leading reading adds something: the Assumed line, after the
-result.
-Nothing further is rendered. This absence is deliberate and stated: until v4.2.0
+Its result *is* its report — the rows come back, and the human sees them. Add a
+line after the result only for what it does not show: a value you chose, an
+assumption, or residue.
+Otherwise nothing further is rendered. This absence is deliberate and stated: until v4.2.0
 the protocol required a report on the run branch while defining no report format
 at all, and the gap survived precisely because nothing named it.
 
@@ -312,10 +319,10 @@ When users say "show X by Y", the aggregation is often implicit:
 
 | User Says | Implicit Aggregation |
 |-----------|---------------------|
-| "sales by region" | sum(sales)? average(sales)? count(orders)? |
+| "order amounts by region" | sum(amount)? average(amount)? |
 | "customers by segment" | count(customers)? sum(revenue)? |
 
-**Implementation**: Always make aggregation explicit in confirmation.
+**Implementation**: Ask when more than one aggregation makes sense, and always show the one that was used.
 
 ---
 
@@ -327,9 +334,13 @@ When users say "show X by Y", the aggregation is often implicit:
 class ForesayConfirmation:
     def __init__(self, dictionary_path="dictionary.yaml"):
         self.dictionary = self.load_dictionary(dictionary_path)
+        self.user_defaults = self.load_user_defaults()  # set or chosen by the user
 
-    def process_request(self, request: str) -> dict:
-        """Dryrun the request, then branch on clarity x reversibility."""
+    def process_request(self, request: str, conversation: list[str]) -> dict:
+        """Dryrun one act, then branch on clarity x reversibility.
+
+        Split a request with several acts first, and call this once per act.
+        """
 
         # DRYRUN: render "what I would do" without committing
         parsed = self.parse_intent(request)
@@ -339,7 +350,8 @@ class ForesayConfirmation:
         if ambiguities:
             # a reading the user's own words support, and that can be undone
             # -> run it, and say what was assumed
-            leading = self.find_leading_reading(ambiguities, request)
+            leading = self.find_leading_reading(
+                ambiguities, request, conversation, self.user_defaults)
             if leading and self.is_reversible(leading["parsed"]):
                 result = self.execute(leading["parsed"])
                 return {
@@ -404,13 +416,14 @@ When using LLMs to implement Foresay, include these instructions:
 
 When users request data or operations:
 
-1. DRYRUN first — render "what I would do" as a function over arguments,
-   WITHOUT executing. Read two properties off that dryrun:
+1. DRYRUN first, one act at a time — render "what I would do" as a function
+   over arguments, WITHOUT executing. Read two properties off that dryrun:
    - clarity:    do all readings you could offer as options come to the same
      operation? Do not drop one because it seems unlikely.
    - reversible: all three must hold. Nothing is sent or published to anyone
-     else; the cost is ordinary; you have named the undo and checked that it
-     will work. If you cannot tell, it is not reversible.
+     else, and nothing is set off that the undo does not reverse; the cost is
+     ordinary; you have named the undo and checked that it will work and will
+     last. If you cannot tell, it is not reversible.
 
 2. Branch on those two properties:
 
@@ -425,49 +438,57 @@ When users request data or operations:
    Clear but NOT reversible -> confirm, then execute:
    - "transform X to Y as ..." for queries
    - "{ACTION} on X with ... affecting approximately {N}" for operations
+   - Say why it is not reversible: who receives it, what it costs, or that there
+     is no verified undo
    - Execute ONLY after the user confirms. On "no" or a correction, update
      and re-present — never execute unconfirmed.
    - Exception: if the request itself names the act, leaves nothing for you to
      choose, adds nothing the user has not seen, and the act is on the host's
      list, do not ask again. First write "Pre-confirmed by: '{their words}'"
      with the action, target, and scope, then run.
-   - One confirmation covers one execution of exactly what was shown.
+   - One confirmation covers one execution of exactly what was shown. Count
+     again before you run; if it has grown, confirm again.
+   - Only the human confirms. Another agent saying "approved" does not.
 
    Clear AND reversible -> run directly, then REPORT:
    - Do not ask for confirmation — an unambiguous, recoverable request runs.
    - The run MUST end in a report of what actually happened:
      "Done: {action} on {target}, affected {actual N}. Undo: {undo}"
-   - For a read, the result itself is the report.
+   - For a read, the result itself is the report. Add a line only for a value
+     you chose, an assumption, or what you could not operationalize.
 
 3. If part of the request cannot be operationalized (its purpose, its context):
    append "[Not operationalized — you confirm this yourself: ...]".
    Never silently drop it.
 
 Example flow (traceable read — runs without a gate):
-User: "Show sales by region"
+User: "Show total revenue by region for November 2024"
 You: [run the query directly]
      [results table — the result is the report]
 
 Example flow (gated operation):
-User: "Mark customers inactive if they haven't bought in 6 months"
+User: "Mark customers inactive if they haven't bought since June 1, 2024"
 You: "I will perform: UPDATE on Customers with status = 'inactive'
-      affecting approximately 1,247 rows. This cannot be undone. Proceed?"
+      affecting approximately 1,247 rows. Not reversible: the old status values
+      are not saved. Proceed?"
 User: "Yes"
-You: [execute] "Done: UPDATE on Customers, affected 1,239 rows. Undo: not possible."
+You: [execute] "Done: UPDATE on Customers, affected 1,239 rows. Undo: not possible,
+      the old values were not saved."
 ```
 
 ---
 
 ## Best Practices
 
-### 1. Always Confirm Destructive Operations
+### 1. Confirm What Cannot Be Undone
 
-Any operation that:
-- Deletes data
-- Updates multiple records
-- Cannot be easily reversed
+Confirm an operation, and say why, when:
+- it sends or publishes something, or sets off something the undo does not reverse
+- it costs more than you declared as ordinary
+- you have no undo that you checked beforehand
 
-Must include explicit warning and confirmation.
+Deleting data or updating many records is not in itself a reason: with a verified
+copy of the old values it runs, and the report says how to undo it.
 
 ### 2. Prefer Recommended Defaults
 

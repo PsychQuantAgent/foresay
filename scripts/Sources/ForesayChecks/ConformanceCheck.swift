@@ -23,7 +23,7 @@ import Yams
 ///
 /// HONEST BOUNDARY
 ///
-/// C0-C4 and C6 check `core/protocol.yaml` and `core/grammar.ebnf` ONLY. C5 (version
+/// C0-C4, C6 and C7 check `core/protocol.yaml` and `core/grammar.ebnf` ONLY. C5 (version
 /// coherence) additionally reads `VERSION` and the extension spec files listed
 /// in `versionCarriers`; it checks their version declarations and nothing else
 /// about them.
@@ -39,8 +39,9 @@ import Yams
 /// longer sit in a collection unnoticed. What it does NOT check is whether a
 /// collection holds the right *kind* of thing beyond that: a node with a
 /// `shape:` template that is rendered satisfies C2 and C4 whatever its content
-/// says. C6 checks that the lines some rules require are in the templates they
-/// apply to; whether a host writes them is not checkable here.
+/// says. C6 and C7 check the obligations listed in this file; an obligation
+/// stated only in the protocol's prose is not seen, and whether a host keeps any
+/// of them is not checkable here.
 public struct ConformanceCheck {
     /// C4 scans every top-level key ending in this suffix. The suffix is
     /// load-bearing, not cosmetic: naming a collection `*_format_shapes`
@@ -58,34 +59,89 @@ public struct ConformanceCheck {
         "confirmation_format_shapes.operation": "OperationConfirmation",
         "confirmation_format_shapes.disambiguation": "Disambiguation",
         "report_format_shapes.operation": "OperationReport",
-        "report_format_shapes.read_on_assumption": "ReadOnAssumption",
+        "report_format_shapes.read_with_notes": "ReadWithNotes",
         "record_format_shapes.pre_confirmed": "PreConfirmedRecord",
     ]
 
+    /// A rule that requires a line, and the shapes it applies to.
     struct LineRule {
-        /// The top-level node that holds the rule.
-        let node: String
-        /// How the line starts in a shape's template.
-        let marker: String
+        /// Where the rule's text is.
+        let rule: String
+        /// The whole line, as the template has it.
+        let line: String
+        /// The same line in the grammar.
+        let nonterminal: String
         let shapes: [String]
     }
 
-    /// C6: a rule that requires a line, and the shapes it applies to. C2 only
-    /// sees that a template is not empty, so a template that lost a required
-    /// line would pass it. The list is explicit for the same reason as
+    /// C6's data. C2 only sees that a template is not empty, so a template that
+    /// lost a required line, or kept its first word and lost the rest, would
+    /// pass it. The list is explicit for the same reason as
     /// `grammarProductions`: a shape added later needs a row here if a line rule
     /// covers it, and nothing derives that from the rule's prose.
     static let lineRules = [
         LineRule(
-            node: "residue", marker: "[Not operationalized",
+            rule: "residue.rule",
+            line: "[Not operationalized — you confirm this yourself: {residue}]",
+            nonterminal: "ResidueLine",
             shapes: [
                 "confirmation_format_shapes.read", "confirmation_format_shapes.operation",
-                "report_format_shapes.operation", "report_format_shapes.read_on_assumption",
+                "report_format_shapes.operation", "report_format_shapes.read_with_notes",
             ]),
         LineRule(
-            node: "assumption", marker: "[Assumed:",
-            shapes: ["report_format_shapes.operation", "report_format_shapes.read_on_assumption"]),
-        LineRule(node: "undo", marker: "Undo:", shapes: ["report_format_shapes.operation"]),
+            rule: "gate_reason.rule", line: "[Not reversible: {reason}]", nonterminal: "GateReasonLine",
+            shapes: ["confirmation_format_shapes.read", "confirmation_format_shapes.operation"]),
+        LineRule(
+            rule: "assumption.rule",
+            line: "[Assumed: {reading}, because {ground}. Other readings: {alternatives}]",
+            nonterminal: "AssumptionLine",
+            shapes: ["report_format_shapes.operation", "report_format_shapes.read_with_notes"]),
+        LineRule(
+            rule: "undo.rule", line: "Undo: {undo}", nonterminal: "UndoLine",
+            shapes: ["report_format_shapes.operation"]),
+        LineRule(
+            rule: "workflow.clarity.open_parameter", line: "[Chosen: {open_parameters}]",
+            nonterminal: "ChosenLine", shapes: ["report_format_shapes.read_with_notes"]),
+        LineRule(
+            rule: "workflow.clarity.open_parameter", line: "with {parameters}",
+            nonterminal: "ParameterList",
+            shapes: [
+                "confirmation_format_shapes.operation", "report_format_shapes.operation",
+                "record_format_shapes.pre_confirmed",
+            ]),
+        LineRule(
+            rule: "record_format_shapes.pre_confirmed.rule", line: #"Pre-confirmed by: "{request_words}""#,
+            nonterminal: "RequestWords", shapes: ["record_format_shapes.pre_confirmed"]),
+        LineRule(
+            rule: "record_format_shapes.pre_confirmed.rule", line: "Added beyond the request: nothing",
+            nonterminal: "'Added beyond the request: nothing'",
+            shapes: ["record_format_shapes.pre_confirmed"]),
+    ]
+
+    /// C7: what each terminal owes. C1-C4 accept any linkage that is complete,
+    /// so a run branch linked to a question, which is issue #10 again, would pass
+    /// them.
+    static let owedShapes = [
+        "clear_and_reversible": ["report_format_shapes.operation"],
+        "clear_not_reversible_pre_confirmed": [
+            "record_format_shapes.pre_confirmed", "report_format_shapes.operation",
+        ],
+        "clear_and_not_reversible": [
+            "confirmation_format_shapes.read", "confirmation_format_shapes.operation",
+            "report_format_shapes.operation",
+        ],
+        "leading_reading_and_reversible": [
+            "report_format_shapes.operation", "report_format_shapes.read_with_notes",
+        ],
+        "not_clear": ["confirmation_format_shapes.disambiguation"],
+    ]
+
+    /// C7: the closed lists the branches are decided by, and their members.
+    static let closedLists = [
+        ("workflow.reversible.tests", ["RV1", "RV2", "RV3"]),
+        ("workflow.leading_reading.grounds", ["LR1", "LR2", "LR3"]),
+        ("workflow.pre_confirmed.conditions", ["PC1", "PC2", "PC3"]),
+        ("enforcement.evidence", ["EN1", "EN2", "EN3"]),
     ]
 
     struct VersionCarrier {
@@ -139,13 +195,14 @@ public struct ConformanceCheck {
             + checkEveryShapeRendered(referenced)
             + checkVersions(version)
             + Self.lineRules.flatMap(checkLines)
+            + checkObligations(renders)
         let carriers = Self.versionCarriers.count
         return CheckResult(
             failures: failures,
             summary: """
                 ✓ foresay conformance: PASS (\(branch.count) workflow terminals, \
                 \(Set(referenced).count) shapes linked, \(carriers) version carriers at \(version))
-                  Scope: core/ linkage (C0-C4, C6) + version coherence (C5). \
+                  Scope: core/ linkage (C0-C4, C6, C7) + version coherence (C5). \
                 docs/ prose consistency is NOT checked here.
                 """
         )
@@ -265,18 +322,55 @@ public struct ConformanceCheck {
         }
     }
 
-    /// C6: every line rule exists, and every shape it applies to has the line.
-    private func checkLines(_ rule: LineRule) -> [String] {
-        guard document.resolve("\(rule.node).rule") != nil else {
-            return ["C6: the top-level rule `\(rule.node)` is missing."]
+    /// C6: every line rule has text, and every shape it applies to has the line,
+    /// in the template and in the grammar.
+    private func checkLines(_ rule: LineRule) throws -> [String] {
+        guard !isBlank(rule.rule) else {
+            return ["C6: the rule `\(rule.rule)` is missing or empty."]
         }
-        return rule.shapes.filter { path in
-            let template = document.resolve("\(path).shape")?.text ?? ""
-            return !template.split(separator: "\n").contains { $0.hasPrefix(rule.marker) }
-        }.map {
-            "C6: `\($0)` has no line starting with `\(rule.marker)`, which the "
-                + "top-level rule `\(rule.node)` requires."
+        return try rule.shapes.flatMap { path -> [String] in
+            let template = (document.resolve("\(path).shape")?.text ?? "").split(separator: "\n")
+            let inTemplate = template.contains { $0.trimmingCharacters(in: .whitespaces) == rule.line }
+            let inGrammar = try productionBody(of: path).contains(rule.nonterminal)
+            return [
+                inTemplate ? nil : "C6: `\(path)` has no line `\(rule.line)`, which `\(rule.rule)` requires.",
+                inGrammar
+                    ? nil
+                    : "C6: the production for `\(path)` has no \(rule.nonterminal), which `\(rule.rule)` requires.",
+            ].compactMap { $0 }
         }
+    }
+
+    /// C7: every terminal renders what it owes, and the closed lists are whole.
+    private func checkObligations(_ renders: Node?) -> [String] {
+        let owed = Self.owedShapes.sorted { $0.key < $1.key }.flatMap { terminal, shapes -> [String] in
+            let rendered = shapePaths(renders?.value(terminal)) ?? []
+            return shapes.filter { !rendered.contains($0) }.map {
+                "C7: `workflow.renders.\(terminal)` does not name `\($0)`, which that branch owes."
+            }
+        }
+        let lists = Self.closedLists.compactMap { path, members -> String? in
+            let found = document.resolve(path)?.sequence?.map { $0.value("id")?.text ?? "None" } ?? []
+            return found == members
+                ? nil : "C7: `\(path)` has \(quotedList(found)), expected \(quotedList(members))."
+        }
+        let evidence = isBlank("enforcement.irreversible")
+            ? ["C7: `enforcement.irreversible` is missing or empty."] : []
+        return owed + lists + evidence
+    }
+
+    private func isBlank(_ path: String) -> Bool {
+        (document.resolve(path)?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// The right-hand side of a shape's production: up to the next definition.
+    private func productionBody(of path: String) throws -> String {
+        guard let name = Self.grammarProductions[path] else { return "" }
+        let start = try Regex("^\(name)\\s*::=").anchorsMatchLineEndings()
+        guard let match = grammar.firstMatch(of: start) else { return "" }
+        let rest = grammar[match.range.upperBound...]
+        let end = rest.firstRange(of: /\n\s*\n|\n\w+\s*::=/)?.lowerBound ?? rest.endIndex
+        return String(rest[..<end])
     }
 
     /// C5: version coherence. VERSION is the single source of truth; every

@@ -5,7 +5,7 @@ before acting — eliminating ambiguity through a short dialogue.
 
 > **Key insight**: Foresay is not a language humans need to learn. It is a
 > format the AI uses to show what it understood, so humans can confirm or
-> correct before anything runs.
+> correct before anything that cannot be undone runs.
 
 > **The name.** *foresay* (v.) — "to say beforehand; predict, foretell"; also
 > "to decree, ordain, appoint" (Wiktionary). It names the protocol's atomic

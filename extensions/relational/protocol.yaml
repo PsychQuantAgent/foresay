@@ -70,14 +70,14 @@ confirmation_formats:
 
     examples:
       - name: "Basic aggregation"
-        input: "給我各區域的銷售總額"
+        input: "給我各區域的營收總額"
         output: |
           Orders
             -> group(region)
             -> aggregate(total_sales = sum(amount))
 
       - name: "Filtered aggregation"
-        input: "上個月已完成訂單的客戶消費排名"
+        input: "2024 年 11 月已完成訂單的客戶消費總額排名"
         output: |
           Orders
             -> filter(status = 'completed' AND date in [2024-11-01, 2024-11-30])
@@ -86,7 +86,7 @@ confirmation_formats:
             -> sort(total_spent desc)
 
       - name: "Complex pipeline"
-        input: "找出消費前10名的VIP客戶"
+        input: "找出會員等級為 VIP、消費總額前10名的客戶"
         output: |
           Customers
             -> filter(tier = 'VIP')
@@ -150,7 +150,7 @@ confirmation_formats:
       [affecting {scope}]
 
       ⚠️ 此操作將影響約 {count} 筆資料
-      [⚠️ 此操作無法復原]
+      ⚠️ 無法撤回的原因：{reason}
 
       確認執行嗎？
 
@@ -160,6 +160,7 @@ confirmation_formats:
       parameters: "Parameters for the operation"
       scope: "Scope description (optional)"
       count: "Estimated affected records"
+      reason: "Which of RV1–RV3 failed, in words: who receives it, what it costs, or that there is no verified undo"
 
     examples:
       - name: "Bulk update"
@@ -170,7 +171,7 @@ confirmation_formats:
           affecting customers where last_purchase < '2024-06-24'
 
           ⚠️ 此操作將影響約 1,247 筆資料
-          ⚠️ 此操作無法復原
+          ⚠️ 無法撤回的原因：沒有保存這些客戶原本的狀態
 
           確認執行嗎？
 
@@ -180,15 +181,16 @@ confirmation_formats:
 # under confirmation_formats, mirroring the split in core.
 report_formats:
 
-  # A query on a clear request has no report: its result table IS its report. See
-  # traceability.run_directly below. A query that ran on a leading reading has
-  # one, read_on_assumption, because the assumption is not in the table.
+  # A query with nothing to add has no report: its result table IS its report. See
+  # traceability.run_directly below. read_with_notes is for what the table does
+  # not show: a chosen value, an assumption, or residue.
   operation:
-    description: "The trace an operation owes after running without a confirmation gate"
+    description: "The trace every operation owes after running"
     template: |
       已執行：
 
       {action} on {target}
+      with {parameters}
       實際影響 {count} 筆資料
       復原方式：{undo}
       [採用的解讀：{reading}，因為{ground}。其他解讀：{alternatives}]
@@ -197,8 +199,9 @@ report_formats:
     components:
       action: "The operation that ran (UPDATE, INSERT, DELETE, etc.)"
       target: "The table or resource it ran against"
+      parameters: "What was written, including every value the host chose"
       count: "ACTUAL affected row count — not the pre-run estimate"
-      undo: "The step that restores the prior rows, and its deadline if it has one; 無法復原 after an irreversible run"
+      undo: "The step that restores the prior rows, and its deadline if it has one; 無法復原 or 未確認, with the reason, after an irreversible run"
       reading: "The leading reading that was run (only when the request was not clear)"
       ground: "Why that reading leads: the wording, an earlier statement, or a default the user set"
       alternatives: "The other live readings, or that the boundary was open"
@@ -206,11 +209,12 @@ report_formats:
 
     examples:
       - name: "Reversible bulk update, run directly"
-        input: "把上週建立的訂單都標記為已對帳"
+        input: "把 2024-12-16 到 2024-12-22 建立的訂單都標記為已對帳"
         output: |
           已執行：
 
           UPDATE on Orders
+          with status = 'reconciled'
           實際影響 312 筆資料
           復原方式：用執行前存下的 order_id 與原狀態寫回
 
@@ -219,11 +223,12 @@ report_formats:
       before the fact. This one states 實際影響 {count} 筆 — what actually
       happened. Echoing the estimate back is not a trace.
 
-  read_on_assumption:
-    description: "A query result returned with the reading it was run on"
+  read_with_notes:
+    description: "A query result returned with what the table does not show"
     template: |
       {result}
 
+      [自行選用的值：{open_parameters}]
       [採用的解讀：{reading}，因為{ground}。其他解讀：{alternatives}]
       [未能操作化，請您自行確認：{residue}]
 
@@ -262,12 +267,11 @@ format_selection:
     - "When showing correspondence to actual SQL"
 
   use_operation:
-    - "Any write operation (CREATE, UPDATE, DELETE)"
-    - "System modifications"
-    - "Irreversible actions"
+    - "Any write that is not reversible in this case (./semantics.md)"
+    - "Any other act that is not reversible"
 
   use_report:
-    - "After an operation that ran directly, with no confirmation gate"
+    - "After every operation that ran, confirmed or not"
     - "Never before an operation — a report is the trace, not the request"
 
 # Traceability — the relational instance of core's dryrun gate
@@ -337,8 +341,8 @@ disambiguation_triggers:
     trigger: "Implicit Aggregation"
     taxonomy: "argument_vagueness"
     examples:
-      - "各區的銷售"
-      - "每月營收"
+      - "各區的訂單金額"
+      - "每個客戶的評分"
     resolution: |
       您要的「{metric}」是：
       1. 總和 (sum)
@@ -373,7 +377,7 @@ dictionary_usage:
 
     AI should use dictionary entries to:
     - Recognize synonyms
-    - Apply default definitions
+    - Order the options of a question, the `recommended` one first
     - Suggest operationalizations
 
 # Schema Integration
@@ -420,28 +424,28 @@ schema_integration:
       - aggregation_mapping: Common business terms to aggregation operations
 
   example_with_schema:
-    description: "Example of schema-aware confirmation"
-    user_input: "找評分最高的產品"
-    confirmation: |
-      根據 reviews 表，我理解您要的是：
+    description: "Example of a schema-aware query: clear and cheap, so it runs and shows what was run"
+    user_input: "找平均評分最高的10個產品"
+    output: |
+      [結果表格]
+
+      根據 reviews 表執行：
 
       reviews
         -> group(product_id)
         -> aggregate(avg_rating = mean(rating))
         -> sort(avg_rating desc)
-        -> limit({N})
+        -> limit(10)
 
       可用欄位：review_id, product_id, rating, review_date, review_text
       （product_id 對應您說的「產品」）
-
-      這樣對嗎？
 
 # Version History
 changelog:
   - version: "6.0.0"
     date: "2027-01-01"
     changes:
-      - "Operation report gains the undo and assumption lines; new read_on_assumption report and pre_confirmed record."
+      - "Operation report gains the undo and assumption lines; new read_with_notes report and pre_confirmed record."
       - "A write is no longer irreversible by definition; semantics.md says how each is tested."
       - "A dictionary's `recommended` definition orders the options of a question; it does not answer it."
 

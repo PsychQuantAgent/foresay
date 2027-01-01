@@ -76,7 +76,7 @@ This design choice has three critical implications:
 Foresay's atomic move is a **dryrun**: the AI renders "what I would do" — the request as a function over arguments — *without committing*. It then reads two properties off that dryrun and branches:
 
 - **clarity** — do all live readings of the request come to the same operation? A reading is live when it could be offered as an option and nothing said so far rules it out. Likelihood plays no part: a host has no calibrated estimate of it, while two renderings can be compared.
-- **reversible** — is a mistake recoverable? Three tests, in order: nothing is delivered to anyone else, the cost is ordinary, and the undo has been named and checked before the run. A test that cannot be answered counts as failed.
+- **reversible** — is a mistake recoverable? Three tests: nothing is delivered to anyone else and no outside process is set off that the undo does not reverse; the cost is ordinary; and the undo has been named and checked before the run. A test that cannot be answered counts as failed.
 
 ```
 dryrun
@@ -112,6 +112,7 @@ as {operations}
 [ordered by {sort}]
 [limit {n}]
 
+[Not reversible: {reason}]
 Is this correct?
 ```
 
@@ -123,7 +124,9 @@ I will perform:
 {action} on {target}
 with {parameters}
 
-This will affect {N} records. Proceed?
+This will affect {N} records.
+[Not reversible: {reason}]
+Proceed?
 ```
 
 #### Disambiguation Options
@@ -140,14 +143,15 @@ Which do you mean?
 
 ### 2.4 The Operation Report
 
-A confirmation is rendered *before* the fact and asks for assent. The traceable
-branch (§2.2) skips that gate — so what it owes instead is rendered *after* the
-fact and asks for nothing:
+A confirmation is rendered *before* the fact and asks for assent. A report is
+rendered *after* the fact and asks for nothing. Every operation that runs owes one;
+in the traceable branch (§2.2), which skips the gate, it is all the human gets:
 
 ```
 Done:
 
 {action} on {target}
+with {parameters}
 affected {scope}
 
 Undo: {undo}
@@ -162,7 +166,7 @@ The bracketed residue line is not decoration carried over from the confirmation
 shapes: a report stands for the request as a whole, so the residue rule (§4.6)
 covers it on the same terms.
 
-**Undo is part of the trace.** The gate was skipped because the act could be undone, so the report says how. After an irreversible act it says "not possible".
+**Undo is part of the trace.** The gate was skipped because the act could be undone, so the report says how. After an irreversible act it says "not possible" and why, or that the undo was not verified.
 
 The Assumed line appears only when the run took a leading reading (§2.2).
 
@@ -174,8 +178,9 @@ approximately {N}" — an estimate, before the fact. The report states what
 trace; it has only repeated a prediction.
 
 **A read on a clear request has no report format, and that is deliberate.** A
-query's result *is* its report — there is nothing further to render. (A read that
-ran on a leading reading has one, because the assumption is not in the result.) The absence is stated here,
+query's result *is* its report — there is nothing further to render. (A read has
+one only for what its result does not show: a value the host chose, an assumption,
+or residue.) The absence is stated here,
 in the protocol, and in the extension contract, rather than left to be inferred.
 Until v4.2.0 the protocol required a report on the run branch and defined no
 report shape at all; the gap survived because nothing named it. An absence that
