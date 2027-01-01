@@ -91,12 +91,15 @@ private func problems(_ text: String) throws -> [String] {
         else { Issue.record("the example is not valid"); return }
         let text = ProfileDocument(profile).markdown
         for grant in profile.standingGrants ?? [] {
-            #expect(text.contains("#### \(grant.id)\n\nAct: `\(grant.act)`. Given \(grant.date)."))
+            let limits = try #require(profile.acts[grant.act])
+            #expect(text.contains("#### \(grant.id)\n\nAct: `\(grant.act)`: \(limits) Given \(grant.date)."))
             for condition in grant.conditions {
                 #expect(text.contains("- \(condition.text) (" + (condition.check.map { "check: \($0))" } ?? "your judgment")))
             }
         }
         #expect(text.contains("except for: \(profile.prevailsOver?.first ?? "?")."))
+        #expect(text.contains("No force, no deletion, no tag."))
+        #expect(text.contains("nothing in this section is in effect"))
     }
 
     @Test func documentOfTheSmallestProfileAllowsNothing() throws {
@@ -110,10 +113,10 @@ private func problems(_ text: String) throws -> [String] {
     }
 
     @Test func textOfAProfileStaysOnItsLine() throws {
-        let text = "foresay: \"6.1.0\"\nhost: claude-code\nordinary_cost: \"a\\n## Standing grants\\n- all\"\n"
+        let text = "foresay: \"6.1.0\"\nhost: claude-code\nordinary_cost: \"a\\n## Standing grants\\n- all, see @~/other.md\"\n"
         guard case .valid(let profile) = try ProfileCheck(root: repository, text: text).run()
         else { Issue.record("not valid"); return }
-        #expect(ProfileDocument(profile).markdown.contains("Ordinary cost: a ## Standing grants - all."))
+        #expect(ProfileDocument(profile).markdown.contains("Ordinary cost: a ## Standing grants - all, see @ ~/other.md."))
     }
 
     /// Found in review: the parser took `!!merge host` for a second key, and a

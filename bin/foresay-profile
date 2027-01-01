@@ -6,109 +6,179 @@
 #   foresay-profile hook     load, and print only what the session must know
 #   foresay-profile build    build the validator
 #
-# Every failure leaves the file with the defaults only, so it leads to more
-# questions and never to fewer.
+# Whatever fails must lead to more questions and never to fewer: a file that
+# cannot be brought up to date is taken away, and the session is told.
 set -u
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 HOME_DIR="${FORESAY_HOME:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/foresay}"
 PROFILE="$HOME_DIR/host-profile.yaml"
 OUTPUT="$HOME_DIR/foresay.md"
+DIGEST="$ROOT/loader/digest.md"
 VERSION=$(tr -d '[:space:]' < "$ROOT/VERSION")
+CHECK_SECONDS="${FORESAY_CHECK_SECONDS:-8}" # well under the hook's own limit
+NOTHING="Nothing from the host profile is in effect: no standing grant, no act that a request confirms by itself, no listed undo, and no precedence over stricter rules. Confirm every irreversible act, whatever this session read earlier."
 
 sha() { { shasum -a 256 2>/dev/null || sha256sum; } | cut -c1-16; }
 
 # The validator of exactly these sources, so that an update never runs an old one.
 KEY="$VERSION-$(cat "$ROOT"/scripts/Package.* "$ROOT"/scripts/Sources/*/*.swift | sha)"
 CHECK="${FORESAY_CHECK:-$HOME_DIR/bin/$KEY/foresay-check}"
+FAILED="$HOME_DIR/bin/$KEY.failed"
 
 fail() { echo "foresay-profile: $*" >&2; exit 1; }
 
-build() {
-  [ -x "$CHECK" ] && return 0
-  command -v swift >/dev/null 2>&1 ||
-    fail "building the validator needs Swift 6 (macOS: Xcode or its command line tools; others: https://www.swift.org/install/)"
-  mkdir -p "$HOME_DIR/bin"
-  # Not local: the trap runs after this function has returned.
-  lock="$HOME_DIR/bin/.building" scratch="$HOME_DIR/bin/.scratch-$$"
-  # A lock left by a build that was killed is older than any build takes.
-  [ -z "$(find "$lock" -maxdepth 0 -mmin +30 2>/dev/null)" ] || rmdir "$lock" 2>/dev/null
-  mkdir "$lock" 2>/dev/null || fail "the validator is being built"
-  trap 'rm -rf "$scratch"; rmdir "$lock" 2>/dev/null' EXIT
-  swift build -c release --package-path "$ROOT/scripts" --scratch-path "$scratch" \
-    --only-use-versions-from-resolved-file --product foresay-check > "$HOME_DIR/bin/build.log" 2>&1 ||
-    fail "the validator did not build; see $HOME_DIR/bin/build.log"
-  mkdir -p "$(dirname "$CHECK")"
-  cp "$scratch/release/foresay-check" "$CHECK.new" && mv -f "$CHECK.new" "$CHECK"
+# take_lock <directory> <minutes after which it is abandoned> <tries, 0.1 s apart>
+take_lock() {
+  local tries=0
+  until mkdir "$1" 2>/dev/null; do
+    [ -z "$(find "$1" -maxdepth 0 -mmin "+$2" 2>/dev/null)" ] || rmdir "$1" 2>/dev/null
+    tries=$((tries + 1))
+    [ "$tries" -lt "$3" ] || return 1
+    sleep 0.1
+  done
 }
 
-# The profile's part of the file, and in REASON why there is none.
-REASON=""
+# ---- the validator
+
+build_failed() { echo "$*" > "$FAILED"; fail "$*"; }
+
+build() {
+  [ -x "$CHECK" ] && return 0
+  mkdir -p "$HOME_DIR/bin" || fail "cannot create $HOME_DIR/bin"
+  # Not local: the trap runs after this function has returned.
+  build_lock="$HOME_DIR/bin/.building" scratch="$HOME_DIR/bin/.scratch"
+  take_lock "$build_lock" 30 1 || fail "the validator is being built already"
+  trap 'rm -rf "$scratch"; rmdir "$build_lock" 2>/dev/null' EXIT
+  rm -rf "$scratch" "$FAILED"
+  find "$HOME_DIR/bin" -mindepth 1 -maxdepth 1 ! -name '.building' ! -name "$KEY*" -mtime +30 -exec rm -rf {} + 2>/dev/null
+  command -v swift >/dev/null 2>&1 ||
+    build_failed "building the validator needs Swift 6 (macOS: Xcode or its command line tools; others: https://www.swift.org/install/)"
+  swift build -c release --package-path "$ROOT/scripts" --scratch-path "$scratch" \
+    --only-use-versions-from-resolved-file --product foresay-check > "$HOME_DIR/bin/build.log" 2>&1 ||
+    build_failed "the validator did not build; see $HOME_DIR/bin/build.log"
+  mkdir -p "$(dirname "$CHECK")" && cp "$scratch/release/foresay-check" "$CHECK.new" &&
+    mv -f "$CHECK.new" "$CHECK" || build_failed "the validator could not be put in $HOME_DIR/bin"
+}
+
+# Runs the validator with a time limit; macOS has no `timeout`.
+# limited <file for stdout> <file for stderr> <arguments...>
+limited() {
+  local out="$1" err="$2" pid waited=0
+  shift 2
+  "$CHECK" "$@" > "$out" 2> "$err" < /dev/null &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$waited" -ge $((CHECK_SECONDS * 10)) ]; then
+      kill -9 "$pid" 2>/dev/null
+      wait "$pid" 2>/dev/null
+      echo "the validator did not finish in $CHECK_SECONDS seconds" > "$err"
+      return 1
+    fi
+    sleep 0.1
+    waited=$((waited + 1))
+  done
+  wait "$pid"
+}
+
+# ---- the file
+
+# The profile's part in PART, or why there is none in REASON.
+PART="" REASON=""
 profile_part() {
   if [ ! -e "$PROFILE" ]; then
     REASON="there is no profile at $PROFILE"
   elif [ ! -x "$CHECK" ]; then
-    REASON="the validator is not built yet"
+    if [ -f "$FAILED" ]; then REASON=$(head -1 "$FAILED"); else REASON="the validator is not built yet"; fi
+  elif ! work=$(mktemp -d); then
+    REASON="there is no room for temporary files"
   else
-    local errors
-    errors=$(mktemp) || { REASON="no temporary file"; return 1; }
-    if PART=$("$CHECK" render "$PROFILE" --root "$ROOT" 2> "$errors") && [ -n "$PART" ]; then
-      rm -f "$errors"; return 0
+    if limited "$work/out" "$work/err" render "$PROFILE" --root "$ROOT" && [ -s "$work/out" ]; then
+      PART=$(cat "$work/out")
+    else
+      REASON="the profile is not valid, or could not be checked: $(grep -v -e '^$' -e '^✗ host profile' "$work/err" | sed -e 's/^  - //' -e 's/\.$//' | paste -s -d ';' -)"
     fi
-    REASON="the profile is not valid: $(grep '^  - ' "$errors" | sed -e 's/^  - //' -e 's/\.$//' | paste -s -d ';' -)"
-    rm -f "$errors"
+    rm -rf "$work"
   fi
-  return 1
+  [ -n "$PART" ]
 }
 
-# Writes the file when its content changes, and sets CHANGED. The file has no time
-# of its own in the text that is compared, so that an unchanged profile leaves an
-# unchanged file.
-CHANGED=no
-load() {
-  mkdir -p "$HOME_DIR" || fail "cannot create $HOME_DIR"
-  local PART="" body temporary
+# The file must not stay when it cannot be brought up to date.
+take_away() {
+  rm -f "$OUTPUT" 2>/dev/null || : 2>/dev/null > "$OUTPUT"
+  PROBLEM="$1"
+}
+
+# Writes the file when its content changes. Sets CHANGED, or PROBLEM when the file
+# could not be written. The time is not part of what is compared, so an unchanged
+# profile leaves an unchanged file.
+CHANGED=no PROBLEM=""
+write_file() {
+  local body temporary
+  if [ ! -s "$DIGEST" ]; then take_away "the plugin is incomplete: $DIGEST is missing"; return; fi
   if ! profile_part; then
     PART="## Host profile
 
-No host profile is in effect: $REASON. There are no standing grants, and no request confirms an irreversible act by itself. Confirm every one."
+There is no host profile in effect: $REASON.
+
+$NOTHING An undo must last at least 24 hours, and a step that leaves the original in place, such as a revert commit, is not an undo."
   fi
-  body="$(cat "$ROOT/loader/digest.md")
+  body="$(cat "$DIGEST")
 
 $PART
 
 ---
 
 Foresay $VERSION. Full text: $ROOT/core/protocol.yaml"
-  if [ -f "$OUTPUT" ] && [ "$(sed '$d' "$OUTPUT")" = "$body" ]; then return 0; fi
-  temporary=$(mktemp "$HOME_DIR/.foresay.XXXXXX") || fail "cannot write in $HOME_DIR"
-  printf '%s\n<!-- written %s -->\n' "$body" "$(date '+%Y-%m-%dT%H:%M:%S%z')" > "$temporary"
-  mv -f "$temporary" "$OUTPUT"
-  CHANGED=yes
+  if [ -f "$OUTPUT" ] && [ "$(sed '$d' "$OUTPUT" 2>/dev/null)" = "$body" ]; then return; fi
+  temporary=$(mktemp "$HOME_DIR/.foresay.XXXXXX" 2>/dev/null) || { take_away "$HOME_DIR cannot be written"; return; }
+  # Read back before it replaces the file: a full disk cuts a text short.
+  if printf '%s\n<!-- written %s -->\n' "$body" "$(date '+%Y-%m-%dT%H:%M:%S%z')" > "$temporary" 2>/dev/null &&
+    [ "$(sed '$d' "$temporary")" = "$body" ] && mv -f "$temporary" "$OUTPUT" 2>/dev/null; then
+    CHANGED=yes
+  else
+    rm -f "$temporary"
+    take_away "$OUTPUT could not be written"
+  fi
+}
+
+load() {
+  mkdir -p "$HOME_DIR" 2>/dev/null || { take_away "$HOME_DIR cannot be created"; return; }
+  # One at a time, from reading the profile to writing the file: otherwise a slow
+  # session could write an older profile over a newer one.
+  load_lock="$HOME_DIR/.loading"
+  if ! take_lock "$load_lock" 1 100; then take_away "another session holds $load_lock"; return; fi
+  write_file
+  rmdir "$load_lock" 2>/dev/null
 }
 
 case "${1:-json}" in
   json)
-    [ -x "$CHECK" ] || fail "the validator is not built; run: foresay-profile build"
+    [ -x "$CHECK" ] || fail "the validator is not built. $NOTHING"
     exec "$CHECK" profile "$PROFILE" --root "$ROOT"
     ;;
   build)
     build && load
+    [ -z "$PROBLEM$REASON" ] || fail "$PROBLEM$REASON"
     ;;
   load)
     load
-    [ -z "$REASON" ] || fail "only the defaults are in effect: $REASON"
+    [ -z "$PROBLEM$REASON" ] || fail "$PROBLEM$REASON"
     ;;
   hook)
-    cat > /dev/null # the hook's input is not needed
+    [ -t 0 ] || cat > /dev/null # the hook's input is not needed
     load
-    if [ -e "$PROFILE" ] && [ ! -x "$CHECK" ]; then
-      nohup "$0" build > /dev/null 2>&1 &
-      echo "Foresay: the profile validator is being built. Until it is ready, no standing grant is in effect: confirm every irreversible act."
+    if [ -n "$PROBLEM" ]; then
+      echo "Foresay: $PROBLEM. $NOTHING Tell the user."
     elif [ -e "$PROFILE" ] && [ -n "$REASON" ]; then
-      echo "Foresay: no standing grant is in effect, because $REASON. Tell the user."
-    elif [ "$CHANGED" = yes ]; then
-      echo "Foresay: $OUTPUT was written again just now. This session may have loaded the earlier text; read the file before an irreversible act."
+      echo "Foresay: $REASON. $NOTHING Tell the user."
+      # Try again by itself once a day, not in every session.
+      if [ ! -x "$CHECK" ] && [ -z "$(find "$FAILED" -mtime -1 2>/dev/null)" ]; then
+        nohup "$0" build > /dev/null 2>&1 &
+      fi
+    fi
+    if [ "$CHANGED" = yes ]; then
+      echo "Foresay: $OUTPUT was written again just now. This session may have loaded the earlier text. Read the file before an irreversible act."
     fi
     ;;
   *)

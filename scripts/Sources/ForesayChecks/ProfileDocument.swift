@@ -24,18 +24,20 @@ public struct ProfileDocument {
 
             What the user allowed in advance, for the host `\(profile.host)`. The lists are closed: a case that only resembles an entry is not covered.
 
+            **Before you rely on anything in this section, run `foresay-profile`.** It reads the profile again and prints it as JSON. Go by what it prints, not by this file, which may be older. If the command fails or is not found, nothing in this section is in effect: show the act and wait for a yes.
+
             Where another instruction is stricter than this profile, the stricter one holds\(
                 prevails.isEmpty ? "." : ", except for: " + prevails.joined(separator: "; ") + ".")
             """
     }
 
     private var requests: String {
-        let acts = (profile.preConfirmableActs ?? []).map(code)
+        let acts = (profile.preConfirmableActs ?? []).map { "- \(act($0))" }
         let text = (profile.incidentalText ?? []).map(line)
         return """
             ### Acts that a request may confirm by itself
 
-            \(acts.isEmpty ? "None. Confirm every irreversible act." : acts.joined(separator: ", "))
+            \(acts.isEmpty ? "None. Confirm every irreversible act." : acts.joined(separator: "\n"))
 
             Text you wrote that does not need its own confirmation then: \(text.isEmpty ? "none" : text.joined(separator: ", ")). Show it in the line that quotes the request.
             """
@@ -76,10 +78,10 @@ public struct ProfileDocument {
 
             A grant lets one named act run without asking. Before each such act:
 
-            1. Run `foresay-profile`. It reads the profile again and prints it as JSON. If it fails, or the grant is gone or different, go by what it prints, not by this file.
-            2. The act must serve what the user asked for, and the user must not have said to ask, to wait, or to leave it out.
+            1. Run `foresay-profile`, as said above. The grant must still be there.
+            2. The act must be the one described, within its limits. It must serve what the user asked for, or record something found while doing it where the grant says so. The user must not have said to ask, to wait, or to leave it out.
             3. Test every condition for this run. One that you cannot determine does not hold.
-            4. If the act sets off another irreversible act, that one needs a grant too.
+            4. A cost beyond the ordinary is never covered. If the act sets off another irreversible act, that one needs a grant too.
             5. Write one line: the grant, its date, the act, its target and scope, and how each condition was found to hold. For an act that reaches others, add who checked the content, or that the grant accepts it unchecked.
             6. Run it, and name the grant in the report.
 
@@ -93,7 +95,7 @@ public struct ProfileDocument {
         """
         #### \(grant.id)
 
-        Act: \(code(grant.act)). Given \(grant.date). \(line(grant.reason))
+        Act: \(act(grant.act)) Given \(grant.date). \(line(grant.reason))
 
         \(conditions(grant.conditions, indent: ""))
 
@@ -108,7 +110,7 @@ public struct ProfileDocument {
                 """
         }
         return grant.unreviewed.map { "Reaches others, and the user accepts it unchecked: \(line($0))" }
-            ?? "Reaches nobody else under these conditions."
+            ?? "Meant to reach nobody else. If it would, this grant does not cover it."
     }
 
     private func conditions(_ conditions: [HostProfile.Condition], indent: String) -> String {
@@ -118,14 +120,19 @@ public struct ProfileDocument {
         }.joined(separator: "\n")
     }
 
-    private func code(_ text: String) -> String { "`\(line(text))`" }
+    /// The act with its limits, which are in the description.
+    private func act(_ name: String) -> String {
+        "`\(line(name))`: \(line(profile.acts[name] ?? "not described, so not covered."))"
+    }
 
     /// A text of the profile on one line, so that it cannot start a heading or a
-    /// list of its own.
+    /// list of its own, and with a space after an @ that Claude Code would read as
+    /// the import of another file.
     private func line(_ text: String) -> String {
         text.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .joined(separator: " ")
+            .replacing(/(^|[^A-Za-z0-9])@(?=[A-Za-z0-9~.\/_])/) { "\($0.output.1)@ " }
     }
 }
 

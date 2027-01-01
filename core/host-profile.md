@@ -14,7 +14,7 @@ swift run --package-path scripts foresay-check profile <file> --root .
 
 | Exit code | Meaning | Standard output |
 |---|---|---|
-| 0 | The profile is valid. | The profile as JSON. |
+| 0 | The profile is valid. | The profile as JSON, with `acts`: what the extension says about each act it names, including its limits. |
 | 1 | It is not. Standard error lists why. | Empty. |
 | 2 | The check could not run: the file cannot be read as UTF-8 text, or the arguments are wrong. | Empty. |
 
