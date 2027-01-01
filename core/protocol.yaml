@@ -1,6 +1,6 @@
 # Foresay Core — Host-Agnostic Confirmation Protocol
-# Version: 6.0.0  (see ../VERSION)
-# Date: 2027-01-01
+# Version: 6.1.0  (see ../VERSION)
+# Date: 2027-01-02
 #
 # The host-agnostic core of Foresay: the confirmation loop, the function/argument
 # model, the confirmation-format, report-format, and record-format shapes, the
@@ -13,7 +13,7 @@
 # one. See ../extensions/README.md for the extension contract.
 
 meta:
-  version: "6.0.0"
+  version: "6.1.0"
   name: "Foresay Core Confirmation Protocol"
   description: |
     Foresay is not an input language for humans to learn. It is a structured
@@ -101,7 +101,7 @@ confirmation_format_shapes:
       [Not operationalized — you confirm this yourself: {residue}]
 
       Proceed?
-    rule: "An irreversible operation is never traceable — it takes the confirm branch and uses this shape, unless the request itself already confirms it (workflow.pre_confirmed), in which case it runs and reports. A reversible bulk operation may run directly: scale alone does not force a gate."
+    rule: "An irreversible operation is never traceable — it takes the confirm branch and uses this shape, unless the request itself already confirms it (workflow.pre_confirmed) or a standing grant covers it (workflow.standing_grant), in which case it runs and reports. A reversible bulk operation may run directly: scale alone does not force a gate."
 
   disambiguation:
     purpose: "Surface a choice when a function or argument is unclear."
@@ -137,6 +137,7 @@ report_format_shapes:
       affected {scope}
 
       Undo: {undo}
+      [Under standing grant: {grant_id}]
       [Assumed: {reading}, because {ground}. Other readings: {alternatives}]
       [Not operationalized — you confirm this yourself: {residue}]
     rule: |
@@ -180,6 +181,20 @@ record_format_shapes:
       Written before the act runs. The Incidental line shows text of the kinds
       listed in host_declaration.incidental_text. If anything else was added, PC3
       does not hold and the act takes the confirm branch.
+
+  standing_grant:
+    purpose: "State, before an irreversible act runs, which standing grant covers it and that its conditions were tested for this run."
+    shape: |
+      Standing grant: {grant_id}, {grant_date}
+      Act: {action} on {target}
+      with {parameters}
+      affecting {scope}
+      Conditions met: {conditions}
+    rule: |
+      Written before the act runs, after every condition was tested for this run.
+      The Conditions line names each condition and how it was found to hold; for an
+      act that delivers, it also names the independent check, or says that the
+      grant accepts the act unreviewed.
 
 # Residue — a RULE, not a shape.
 # Lived at `confirmation_format_shapes.residue` until 5.0.0. It was moved out
@@ -294,6 +309,7 @@ workflow:
     reversible: "The operation passes RV1, RV2, and RV3 at its actual scope (see `reversible` below)."
     leading_reading: "One live reading has a ground the others lack (see `leading_reading` below). Assessed only when clarity does not hold."
     pre_confirmed: "The request itself confirms the irreversible act (see `pre_confirmed` below). Assessed only when clarity holds and reversible does not."
+    standing_grant: "A grant the requester gave in advance covers the act (see `standing_grant` below). Assessed only when clarity holds, and neither reversible nor pre_confirmed does."
 
   unit: |
     The workflow applies to one act at a time. A request with several acts is
@@ -306,6 +322,7 @@ workflow:
   branch:
     clear_and_reversible:     "Run directly — then report what was done."
     clear_not_reversible_pre_confirmed: "Write the pre-confirmed record, then run, then report what was done."
+    clear_not_reversible_standing_grant: "Write the standing-grant record, then run, then report what was done and under which grant."
     clear_and_not_reversible: "Every other clear, irreversible request. Confirm — render the format shape, await the user, then execute and report, or iterate."
     leading_reading_and_reversible: "Not clear, but a leading reading exists and its operation is reversible. Run that reading — then report what was done and what was assumed."
     not_clear:                "Every other unclear request. Disambiguate (per the disambiguation taxonomy), then re-dryrun."
@@ -319,6 +336,7 @@ workflow:
     # traceable.run_then_report below.
     clear_and_reversible:     ["report_format_shapes.operation", "report_format_shapes.read_with_notes"]
     clear_not_reversible_pre_confirmed: ["record_format_shapes.pre_confirmed", "report_format_shapes.operation"]
+    clear_not_reversible_standing_grant: ["record_format_shapes.standing_grant", "report_format_shapes.operation"]
     clear_and_not_reversible: ["confirmation_format_shapes.read", "confirmation_format_shapes.operation", "report_format_shapes.operation", "report_format_shapes.read_with_notes"]
     leading_reading_and_reversible: ["report_format_shapes.operation", "report_format_shapes.read_with_notes"]
     not_clear:                ["confirmation_format_shapes.disambiguation"]
@@ -428,6 +446,48 @@ workflow:
       rendering it back is a round-trip that carries no new information. When the
       AI inferred or added anything, the gate is doing its job and stays.
 
+  standing_grant:
+    definition: "clarity AND NOT reversible AND NOT pre_confirmed AND a grant in the host's profile covers the act. The requester answered in advance, for a closed kind of act under stated conditions; the run is preceded by a record and ends in a report."
+    conditions:
+      - id: "SG1"
+        name: "clarity"
+        rule: "`clarity` holds. A leading reading does not satisfy it."
+      - id: "SG2"
+        name: "asked-for work"
+        rule: "The act serves work the requester asked for. A grant removes the question, not the need for a request. Where the requester says to ask, to wait, or to leave the act out, that prevails over the grant."
+      - id: "SG3"
+        name: "named act"
+        rule: "The act is the one the grant names, from the extension's list of grantable acts. An act that only resembles it is not covered."
+      - id: "SG4"
+        name: "conditions"
+        rule: "Every condition of the grant holds for this run. One marked `program` is decided by the check it names, one marked `judgment` by the host. A condition that cannot be determined does not hold."
+      - id: "SG5"
+        name: "delivery"
+        rule: "Where the act fails RV1, the content passed the grant's independent check, or the grant accepts it unreviewed and the extension allows that for this act."
+    independent_check: |
+      A review of this content by reviewers who did not write it, at least one of
+      them a human or a model of another family than the author, with a verdict
+      that a program reads. Where the content has tests or CI, they pass as well.
+      Tests alone are not an independent check: passing them does not mean that
+      anyone read the text.
+    trace: |
+      The report names the grant it ran under. A grant does not look at the
+      current request, so the report is where the requester learns that it was
+      used.
+    revocation: |
+      The requester withdraws a grant by removing it, or by saying so, which takes
+      effect at once. Grants do not expire by themselves; each carries its date and
+      its reason so that the requester can judge whether it still fits.
+    delegation: |
+      A host tests a grant itself, against a profile it can read. Being told that a
+      grant exists is not a grant.
+    rationale: |
+      PC3 keeps text the requester has not read from reaching others. A grant does
+      not look at the request, so for acts that deliver something else has to
+      stand in for the requester's reading: the independent check. Where the
+      extension allows a grant without one, the requester accepted that in
+      writing, for an act whose effect on others is small.
+
 # Requester
 requester:
   definition: |
@@ -446,9 +506,8 @@ host_declaration:
     the conditions under which the listing holds. Anything not listed goes
     through RV1-RV3 each time. A listing supplies the undo step, nothing else:
     RV1, RV2, and the check that what the undo needs exists are still made for
-    each run. An extension, whose
-    operation set is closed, MUST say in its semantics.md how each operation is
-    tested.
+    each run. An extension MUST say in its semantics.md how each operation in its
+    grammar is tested.
   ordinary_cost: |
     What a request of each kind may spend without asking. Where nothing is
     declared: money is never ordinary; the compute and quota of one lookup, one
@@ -470,6 +529,17 @@ host_declaration:
     pre-confirm; an act outside the list takes the confirm branch. By default an
     act whose payload reaches a party other than the requester (a message, a
     submission, a post that others read) is outside the list.
+  standing_grants: |
+    The grants the requester has given, as a closed list. Only the requester gives
+    a grant: an agent may draft one, and it counts once the requester has approved
+    its text.
+  profile: |
+    A host that offers standing grants MUST keep its declarations in a host
+    profile, in the format of ./host-profile.md. A profile that cannot be read or
+    fails validation grants nothing, and then only the defaults above apply.
+  precedence: |
+    Where another rule in the host's context is stricter than the profile, the
+    stricter one holds, unless the profile names that rule in `prevails_over`.
 
 # Enforcement
 # Foresay is a protocol, not a runtime — it cannot enforce itself. A host LLM
@@ -480,10 +550,10 @@ enforcement:
     Before executing an operation that is not reversible, a host MUST have one of
     the evidences below in a record the requester can read afterwards. Each
     covers one execution of one act; where a confirmation lists several acts,
-    each listed act is separate evidence. Evidence matches the run: its function, target, and parameters are those
-    executed, and the actual scope does not exceed the scope shown. A host counts
-    the scope again immediately before the run; if it has grown, the evidence does
-    not cover the run.
+    each listed act is separate evidence. Evidence matches the run: its
+    function, target, and parameters are those executed, and the actual scope does
+    not exceed the scope shown. A host counts the scope again immediately before
+    the run; if it has grown, the evidence does not cover the run.
   evidence:
     - id: "EN1"
       rule: "The rendered read or operation confirmation, followed by the requester's assent to it. An answer to a disambiguation is not assent to an act."
@@ -491,12 +561,14 @@ enforcement:
       rule: "A tool-level approval that showed the action, target, parameters, and scope, and that the requester granted for this execution. A standing allow rule is not EN2. EN2 satisfies the confirm branch."
     - id: "EN3"
       rule: "The pre-confirmed record (record_format_shapes.pre_confirmed), written before the run."
+    - id: "EN4"
+      rule: "The standing-grant record (record_format_shapes.standing_grant), written before the run."
   evidence_is_closed: |
     The list is closed. A task-tracker entry is not evidence: it can be marked
     done without any confirmation having been shown.
   audit: |
     Checkable afterwards from the record alone: every irreversible execution is
-    preceded by its own EN1, EN2, or EN3 that matches it, and no evidence is used
+    preceded by its own EN1, EN2, EN3, or EN4 that matches it, and no evidence is used
     twice.
   recommendation: |
     For every other phase, an adopting host SHOULD bind the phase to a commitment
@@ -514,6 +586,14 @@ extensions:
   canonical: "relational"
 
 changelog:
+  - version: "6.1.0"
+    date: "2027-01-02"
+    changes:
+      - "Added workflow.standing_grant: a permission the requester gives in advance for a closed kind of act, under conditions tested for each run (SG1-SG5)."
+      - "New terminal clear_not_reversible_standing_grant, new shape record_format_shapes.standing_grant, new evidence EN4. Operation reports name the grant they ran under."
+      - "host_declaration gains standing_grants, profile, and precedence. The profile's format is ./host-profile.md; `foresay-check profile` validates one and prints it as JSON."
+      - "New extension extensions/claude-code/, for acts an agent takes with git and a code host."
+
   - version: "6.0.0"
     date: "2027-01-01"
     breaking:

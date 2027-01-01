@@ -65,7 +65,7 @@ private func mutated(
         ("core/protocol.yaml", "name: \"nothing delivered\"\n        ask:", "name: \"nothing delivered\"\n        asks:", "C7: `workflow.reversible.tests` RV1 has neither"),
         ("extensions/relational/dictionary.yaml", "\n  version: \"", "\n  version: \"0", "C5: `extensions/relational/dictionary.yaml` meta.version says"),
         ("core/protocol.yaml", "\n  reversible:\n    definition", "\n  reverse:\n    definition", "C7: `workflow.reversible.tests` has []"),
-        ("core/protocol.yaml", "- id: \"EN3\"", "- id: \"EN4\"", "C7: `enforcement.evidence` has"),
+        ("core/protocol.yaml", "- id: \"EN3\"", "- id: \"EN9\"", "C7: `enforcement.evidence` has"),
         ("core/protocol.yaml", "\nenforcement:\n", "\nadvice:\n", "C7: `enforcement.irreversible` is missing or empty."),
     ])
     func oneBreakIsReported(path: String, old: String, new: String, expected: String) throws {

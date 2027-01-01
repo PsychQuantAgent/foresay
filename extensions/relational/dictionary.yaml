@@ -1,6 +1,6 @@
 # Foresay Relational Extension — Dictionary
 # Purpose: Relational / business vocabulary for the confirmation protocol
-# Version: 6.0.0  (see ../../VERSION)
+# Version: 6.1.0  (see ../../VERSION)
 # Date: 2027-01-01
 #
 # Vocabulary for the relational host: structural keywords, aggregate
@@ -12,7 +12,7 @@
 # without asking (core `workflow.leading_reading.not_grounds`).
 
 meta:
-  version: "6.0.0"
+  version: "6.1.0"
   extends: "../../core/protocol.yaml"
   purpose: "Define relational-host terms for human-AI confirmation, not code translation"
   note: |

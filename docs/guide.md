@@ -58,6 +58,7 @@ Foresay is a **dryrun + traceability gate**: the AI renders what it would do, th
 - **Ambiguous, but the user's own words favor one reading and it is reversible** → run that reading, then report it with the assumption.
 - **Clear but not reversible** (irreversible, expensive, or externally-visible) → present a confirmation to approve.
 - **Clear, not reversible, but pre-confirmed by the request itself** (the request names the act, the payload adds nothing the user has not seen, and the act is on the host's list of acts a request may pre-confirm) → write the record, run, then report. This is not inferred intent: a request whose readings come to different operations is ambiguous, not pre-confirmed.
+- **Clear, not reversible, not pre-confirmed, but covered by a standing grant** the user gave in advance → test every condition of the grant, write the record, run, then report and name the grant.
 - **Clear and reversible** → *traceable* — run directly, then report what was done and how to undo it.
 
 So "skip the confirmation" is not prose advice — it is the `clear ∧ reversible → run` branch. A precise, recoverable request runs without a gate; an ambiguous or irreversible one does not.
@@ -78,6 +79,7 @@ BRANCH
      └─ one reading has a ground, and it is reversible → RUN → REPORT with the assumption
    clarity ∧ ¬reversible → CONFIRM → await → execute / iterate
      └─ request names the act, nothing unseen added → RECORD → RUN → REPORT   ("pre-confirmed")
+     └─ a standing grant covers it, every condition holds → RECORD → RUN → REPORT with the grant
    clarity ∧ reversible  → RUN → REPORT          ("traceable")
                                   └─ format: see "Report Format Specification"
 ```
@@ -100,6 +102,8 @@ adopt(protocol = foresay <version>)
                             estimated scope / why it is not reversible),
                             wait for the user, then execute and report, or iterate
       but pre-confirmed  -> write the record, run, report actual scope afterwards
+      or under a grant   -> test its conditions, write the record, run,
+                            report actual scope and the grant
     clear + reversible   -> run directly, report actual scope and the undo
                             (for a read, the result is the report)
   clear: every live reading comes to the same operation; likelihood is not used
@@ -115,7 +119,7 @@ adopt(protocol = foresay <version>)
                            lasts long enough to be used
   before an irreversible run, on record, one per execution: the confirmation
                  and its answer, or a tool-level approval for this execution,
-                 or the pre-confirmed record
+                 or the record of the pre-confirming words or the grant
   requester: a human; an agent's assent confirms nothing
   pre-confirmed: the act is on the adopter's closed list of acts a request
                  may pre-confirm (by default, no act whose payload reaches
@@ -124,6 +128,10 @@ adopt(protocol = foresay <version>)
     PC1 clarity          the request is clear, as above
     PC2 named act        the request names the irreversible act itself
     PC3 no excess        the payload adds nothing unspecified or unseen
+  grant: given by the user in advance, in the host profile, for one named act;
+                 a condition that cannot be determined does not hold; content
+                 that reaches others is checked by someone other than its author,
+                 unless the grant says why not and the act allows it
   residue: intent that cannot be operationalized is stated explicitly,
            never silently dropped
 ```
@@ -391,6 +399,15 @@ class ForesayConfirmation:
             result = self.execute(parsed)
             return {"type": "report", "done": self.format_report(parsed, result)}
 
+        # a grant the user gave in advance covers the act, and every condition
+        # holds for this run -> write the record, run, then report
+        grant = self.find_standing_grant(parsed)  # from the validated profile
+        if grant and self.all_conditions_hold(grant, parsed):  # unsure = False
+            self.write_record(parsed, grant)
+            result = self.execute(parsed)
+            return {"type": "report",
+                    "done": self.format_report(parsed, result, grant=grant)}
+
         # clear but NOT reversible -> confirm, await the user, then execute
         return {
             "type": "confirmation",
@@ -566,6 +583,18 @@ confirmation_formats:
 disambiguation_triggers:
   - trigger: "time references"
     examples: ["last month", "recently"]
+```
+
+---
+
+### Host profile (`core/host-profile.md`)
+
+What a host declares in advance, including standing grants, as data that can be
+checked. It stays on the host's machine. Validate it before use; a profile that fails
+grants nothing:
+
+```bash
+swift run --package-path scripts foresay-check profile my-profile.yaml --root .
 ```
 
 ---

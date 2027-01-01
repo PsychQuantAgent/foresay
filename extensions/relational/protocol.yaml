@@ -1,5 +1,5 @@
 # Foresay Extension: relational — SQL-Style Data Queries
-# Version: 6.0.0  (see ../../VERSION)
+# Version: 6.1.0  (see ../../VERSION)
 # Date: 2027-01-01
 #
 # The CANONICAL host extension — SQL-style data queries, the protocol's
@@ -13,7 +13,7 @@
 # types, the workflow, and the function/argument model live in the core.
 
 meta:
-  version: "6.0.0"
+  version: "6.1.0"
   name: "Foresay Relational Extension"
   host: "relational data store (SQL / dplyr / pandas / any tabular source)"
   extends: "../../core/protocol.yaml"
@@ -454,6 +454,11 @@ schema_integration:
 
 # Version History
 changelog:
+  - version: "6.1.0"
+    date: "2027-01-02"
+    changes:
+      - "No change for this host: it names no grantable acts, so it offers no standing grants."
+
   - version: "6.0.0"
     date: "2027-01-01"
     changes:

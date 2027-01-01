@@ -61,6 +61,7 @@ public struct ConformanceCheck {
         "report_format_shapes.operation": "OperationReport",
         "report_format_shapes.read_with_notes": "ReadWithNotes",
         "record_format_shapes.pre_confirmed": "PreConfirmedRecord",
+        "record_format_shapes.standing_grant": "StandingGrantRecord",
     ]
 
     /// A rule that requires a line, and the shapes it applies to.
@@ -118,7 +119,7 @@ public struct ConformanceCheck {
             nonterminal: "ParameterList",
             shapes: [
                 "confirmation_format_shapes.operation", "report_format_shapes.operation",
-                "record_format_shapes.pre_confirmed",
+                "record_format_shapes.pre_confirmed", "record_format_shapes.standing_grant",
             ]),
         LineRule(
             rule: "record_format_shapes.pre_confirmed.rule", line: #"Pre-confirmed by: "{request_words}""#,
@@ -130,6 +131,15 @@ public struct ConformanceCheck {
         LineRule(
             rule: "host_declaration.incidental_text", line: "[Incidental text: {incidental_text}]",
             nonterminal: "IncidentalLine", shapes: ["record_format_shapes.pre_confirmed"]),
+        LineRule(
+            rule: "workflow.standing_grant.trace", line: "[Under standing grant: {grant_id}]",
+            nonterminal: "GrantLine", shapes: ["report_format_shapes.operation"]),
+        LineRule(
+            rule: "record_format_shapes.standing_grant.rule", line: "Standing grant: {grant_id}, {grant_date}",
+            nonterminal: "GrantId", required: true, shapes: ["record_format_shapes.standing_grant"]),
+        LineRule(
+            rule: "record_format_shapes.standing_grant.rule", line: "Conditions met: {conditions}",
+            nonterminal: "Conditions", required: true, shapes: ["record_format_shapes.standing_grant"]),
     ]
 
     /// C7: what each terminal renders, no less and no more. C1-C4 accept any
@@ -141,6 +151,9 @@ public struct ConformanceCheck {
         ],
         "clear_not_reversible_pre_confirmed": [
             "record_format_shapes.pre_confirmed", "report_format_shapes.operation",
+        ],
+        "clear_not_reversible_standing_grant": [
+            "record_format_shapes.standing_grant", "report_format_shapes.operation",
         ],
         "clear_and_not_reversible": [
             "confirmation_format_shapes.read", "confirmation_format_shapes.operation",
@@ -157,7 +170,8 @@ public struct ConformanceCheck {
         ("workflow.reversible.tests", ["RV1", "RV2", "RV3"]),
         ("workflow.leading_reading.grounds", ["LR1", "LR2", "LR3"]),
         ("workflow.pre_confirmed.conditions", ["PC1", "PC2", "PC3"]),
-        ("enforcement.evidence", ["EN1", "EN2", "EN3"]),
+        ("enforcement.evidence", ["EN1", "EN2", "EN3", "EN4"]),
+        ("workflow.standing_grant.conditions", ["SG1", "SG2", "SG3", "SG4", "SG5"]),
     ]
 
     /// C7: texts other parts of the protocol point to or depend on. Only their
@@ -171,6 +185,9 @@ public struct ConformanceCheck {
         "host_declaration.rule", "host_declaration.reversible_operations",
         "host_declaration.ordinary_cost", "host_declaration.undo_window",
         "host_declaration.compensation", "host_declaration.pre_confirmable_acts",
+        "host_declaration.standing_grants", "host_declaration.profile", "host_declaration.precedence",
+        "workflow.standing_grant.independent_check", "workflow.standing_grant.revocation",
+        "workflow.standing_grant.delegation",
     ]
 
     struct VersionCarrier {
@@ -193,6 +210,8 @@ public struct ConformanceCheck {
         VersionCarrier(path: "extensions/relational/protocol.yaml", header: yamlHeader, hasMetaVersion: true),
         VersionCarrier(path: "extensions/relational/grammar.ebnf", header: ebnfHeader, hasMetaVersion: false),
         VersionCarrier(path: "extensions/relational/dictionary.yaml", header: yamlHeader, hasMetaVersion: true),
+        VersionCarrier(path: "extensions/claude-code/protocol.yaml", header: yamlHeader, hasMetaVersion: true),
+        VersionCarrier(path: "extensions/claude-code/grammar.ebnf", header: ebnfHeader, hasMetaVersion: false),
     ]
     private static let yamlHeader = #"^# Version:\s*(\S+)"#
     private static let ebnfHeader = #"^\s*\*\s*Version:\s*(\S+)"#

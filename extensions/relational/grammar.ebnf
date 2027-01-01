@@ -1,6 +1,6 @@
 /*
  * Foresay Relational Extension — Grammar (EBNF)
- * Version: 6.0.0  (see ../../VERSION)
+ * Version: 6.1.0  (see ../../VERSION)
  * Date: 2027-01-01
  *
  * The grammar for the relational (SQL-style data query) host. It specializes
