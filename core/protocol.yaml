@@ -145,7 +145,7 @@ report_format_shapes:
 # because it is a constraint ON shapes, not one of them: it has no template of
 # its own and no workflow terminal renders it. A collection named for shapes
 # that also holds a rule is how that collection became a dumping ground — see
-# issue #11, and scripts/check-conformance.py C4, which now makes it loud.
+# issue #11, and `foresay-check conformance` C4 (scripts/), which now makes it loud.
 residue:
   purpose: |
     The part of a request that could NOT be operationalized — typically its
@@ -227,7 +227,7 @@ workflow:
   # Which shape each terminal renders. This map is the linkage that was missing:
   # without it the workflow named no shape collection at all, so a terminal could
   # carry a normative MUST with no artifact behind it and nothing would notice.
-  # Kept in sync with `branch` by scripts/check-conformance.py (issue #10).
+  # Kept in sync with `branch` by `foresay-check conformance` (issue #10).
   renders:
     not_clear:                ["confirmation_format_shapes.disambiguation"]
     clear_and_not_reversible: ["confirmation_format_shapes.read", "confirmation_format_shapes.operation"]

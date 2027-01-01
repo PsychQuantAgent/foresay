@@ -1,0 +1,270 @@
+import Foundation
+import Yams
+
+/// Foresay core conformance check.
+///
+/// Asserts the structural invariant that issue #10 exposed: every terminal of
+/// `workflow.branch` must NAME the shape it renders, and every named shape must
+/// actually exist, in `core/protocol.yaml` and in `core/grammar.ebnf`.
+///
+/// WHY THIS EXISTS
+///
+/// v4.1.0 re-modeled the workflow as a dryrun + traceability gate. That
+/// introduced a terminal (`clear_and_reversible`) whose product is NOT a
+/// confirmation, while the only shape collection was name-scoped to
+/// confirmations and `workflow` never named any collection at all. The gap was
+/// therefore structurally invisible: the spec carried a normative MUST ("the
+/// run branch MUST end in a report") with no artifact behind it, and nothing
+/// could notice. See issue #10.
+///
+/// The fix is not "add the missing node" but "make the linkage explicit so the
+/// next omission is loud". That linkage is `workflow.renders`, and this check
+/// is what makes it load-bearing.
+///
+/// HONEST BOUNDARY
+///
+/// C0-C4 check `core/protocol.yaml` and `core/grammar.ebnf` ONLY. C5 (version
+/// coherence) additionally reads `VERSION` and the extension spec files listed
+/// in `versionCarriers`; it checks their version declarations and nothing else
+/// about them.
+///
+/// The consistency of `docs/*.md` and `extensions/*` is NOT mechanised here.
+/// Those are prose and per-host renderings; their only enforcement is a human
+/// reading them during review. Do not read a green run as "the docs agree". A
+/// file that claims protection it has not mechanised is the shape of the next
+/// bug.
+///
+/// The REVERSE direction is C4, added by issue #11. C1-C3 run workflow to
+/// shape; C4 runs shape to workflow, so a shape that no terminal renders can no
+/// longer sit in a collection unnoticed. What it does NOT check is whether a
+/// collection holds the right *kind* of thing beyond that: a node with a
+/// `shape:` template that is rendered satisfies C2 and C4 whatever its content
+/// says.
+public struct ConformanceCheck {
+    /// C4 scans every top-level key ending in this suffix. The suffix is
+    /// load-bearing, not cosmetic: naming a collection `*_format_shapes`
+    /// declares "everything in here is a shape, and every shape in here is
+    /// rendered by some workflow terminal". Using the suffix rather than a
+    /// hardcoded list means a collection added later is covered the day it
+    /// appears.
+    static let shapeCollectionSuffix = "_format_shapes"
+
+    /// C3's mapping is DELIBERATELY explicit data, not string inference.
+    /// Adding a shape means adding a row here AND a production in grammar.ebnf.
+    /// Forgetting either one turns this check red, which is the entire point.
+    static let grammarProductions = [
+        "confirmation_format_shapes.read": "ReadConfirmation",
+        "confirmation_format_shapes.operation": "OperationConfirmation",
+        "confirmation_format_shapes.disambiguation": "Disambiguation",
+        "report_format_shapes.operation": "OperationReport",
+    ]
+
+    struct VersionCarrier {
+        let path: String
+        /// A regular expression with one capture group.
+        let header: String
+        let hasMetaVersion: Bool
+    }
+
+    /// C5: every file that declares a version must agree with VERSION. A
+    /// per-file header maintained by remembering drifts every time VERSION
+    /// moves and the editor isn't in that file; it happened six times in two
+    /// issues (#15) before this list existed. The list is deliberately
+    /// EXPLICIT, not a directory scan: a file may carry a historical version
+    /// claim that must stay stale. Adding a new spec file with a version header
+    /// means adding a row here.
+    static let versionCarriers = [
+        VersionCarrier(path: "core/protocol.yaml", header: yamlHeader, hasMetaVersion: true),
+        VersionCarrier(path: "core/grammar.ebnf", header: ebnfHeader, hasMetaVersion: false),
+        VersionCarrier(path: "extensions/relational/protocol.yaml", header: yamlHeader, hasMetaVersion: true),
+        VersionCarrier(path: "extensions/relational/grammar.ebnf", header: ebnfHeader, hasMetaVersion: false),
+        VersionCarrier(path: "extensions/relational/dictionary.yaml", header: yamlHeader, hasMetaVersion: false),
+    ]
+    private static let yamlHeader = #"^# Version:\s*(\S+)"#
+    private static let ebnfHeader = #"^\s*\*\s*Version:\s*(\S+)"#
+
+    let root: URL
+    let document: Node
+    let grammar: String
+
+    public init(root: URL) throws {
+        self.root = root
+        let text = try readText(root.appendingPathComponent("core/protocol.yaml"))
+        guard let document = try parseYAML(text, name: "core/protocol.yaml") else {
+            throw CheckError(description: "core/protocol.yaml is empty")
+        }
+        self.document = document
+        grammar = try readText(root.appendingPathComponent("core/grammar.ebnf"))
+    }
+
+    public func run() throws -> CheckResult {
+        let branch = document.resolve("workflow.branch")?.sortedKeys ?? []
+        let renders = document.resolve("workflow.renders")
+        let (shapeFailures, referenced) = checkNamedShapes(renders)
+        let version = try readText(root.appendingPathComponent("VERSION"))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let failures = try checkFloor(branch)
+            + checkLinkage(branch: branch, renders: renders)
+            + shapeFailures
+            + checkGrammar(referenced)
+            + checkEveryShapeRendered(referenced)
+            + checkVersions(version)
+        let carriers = Self.versionCarriers.count
+        return CheckResult(
+            failures: failures,
+            summary: """
+                ✓ foresay conformance: PASS (\(branch.count) workflow terminals, \
+                \(Set(referenced).count) shapes linked, \(carriers) version carriers at \(version))
+                  Scope: core/ linkage (C0-C4) + version coherence (C5). \
+                docs/ prose consistency is NOT checked here.
+                """
+        )
+    }
+
+    /// C0: floor. Without this, `branch: {}` + `renders: {}` satisfies C1
+    /// vacuously and C2/C3 iterate nothing, so a protocol that deleted its
+    /// whole workflow would pass. An empty check is not a passing check.
+    private func checkFloor(_ branch: [String]) -> [String] {
+        guard branch.isEmpty else { return [] }
+        return [
+            "C0: `workflow.branch` is empty or missing. There is nothing to "
+                + "check, which is a failure, not a pass."
+        ]
+    }
+
+    /// C1: branch and renders agree, both directions.
+    private func checkLinkage(branch: [String], renders: Node?) -> [String] {
+        guard let renders else {
+            let detail = branch.isEmpty
+                ? "" : "\n     branch terminals with no renders entry: \(quotedList(branch))"
+            return [
+                "C1: `workflow.renders` is missing entirely. The workflow names no "
+                    + "shape collection, so a terminal can require an artifact that does "
+                    + "not exist and nothing notices. That is issue #10." + detail
+            ]
+        }
+        let keys = renders.sortedKeys
+        let missing = branch.filter { !keys.contains($0) }
+        let extra = keys.filter { !branch.contains($0) }
+        return (missing.isEmpty
+            ? [] : ["C1: branch terminals with no `renders` entry: \(quotedList(missing))"])
+            + (extra.isEmpty
+                ? [] : ["C1: `renders` entries with no matching branch terminal: \(quotedList(extra))"])
+    }
+
+    /// C2: every named shape exists and carries a template. Also returns the
+    /// shapes that were named.
+    private func checkNamedShapes(_ renders: Node?) -> (failures: [String], referenced: [String]) {
+        let entries = (renders?.sortedKeys ?? []).map { ($0, shapePaths(renders?.value($0))) }
+        let failures = entries.flatMap { key, paths -> [String] in
+            guard let paths else {
+                return [
+                    "C2: `workflow.renders.\(key)` must be a dotted path string or "
+                        + "a list of them."
+                ]
+            }
+            guard !paths.isEmpty else {
+                return [
+                    "C2: `workflow.renders.\(key)` is empty — every terminal renders "
+                        + "at least one shape."
+                ]
+            }
+            return paths.compactMap { checkShape($0, namedBy: key) }
+        }
+        return (failures, entries.flatMap { $0.1 ?? [] })
+    }
+
+    private func checkShape(_ path: String, namedBy key: String) -> String? {
+        guard let node = document.resolve(path) else {
+            return "C2: `workflow.renders.\(key)` names `\(path)`, which does "
+                + "not exist in protocol.yaml."
+        }
+        let shape = node.value("shape")?.text ?? ""
+        guard shape.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return "C2: `\(path)` has no non-empty `shape:` template "
+            + "(named by `workflow.renders.\(key)`)."
+    }
+
+    /// A renders entry is one dotted path or a list of them.
+    private func shapePaths(_ node: Node?) -> [String]? {
+        if let text = node?.text { return [text] }
+        guard let items = node?.sequence else { return nil }
+        let texts = items.compactMap(\.text)
+        return texts.count == items.count ? texts : nil
+    }
+
+    /// C3: every named shape has a grammar production.
+    private func checkGrammar(_ referenced: [String]) throws -> [String] {
+        try Set(referenced).sorted().compactMap { path in
+            guard let production = Self.grammarProductions[path] else {
+                return "C3: `\(path)` has no entry in grammarProductions. Add the "
+                    + "mapping here and the production in core/grammar.ebnf — a shape "
+                    + "the grammar cannot express is only half-specified."
+            }
+            guard try !definesProduction(production) else { return nil }
+            return "C3: `\(path)` maps to production `\(production)`, which is not "
+                + "defined in core/grammar.ebnf."
+        }
+    }
+
+    /// `\s*` not `\s+`: the grammar pads `::=` into a column, but an unpadded
+    /// `Name::=` is still a definition. Anchoring at ^ plus the whole name keeps
+    /// a longer name (OperationReportExtra) from matching a shorter one.
+    private func definesProduction(_ name: String) throws -> Bool {
+        try grammar.contains(Regex("^\(name)\\s*::=").anchorsMatchLineEndings())
+    }
+
+    /// C4: every shape in a shapes collection is rendered by some terminal. The
+    /// reverse of C1-C3. Without it, an entry can sit in a collection named for
+    /// shapes while being neither a shape nor rendered by anything, and nothing
+    /// notices, which is what `residue` did until #11.
+    private func checkEveryShapeRendered(_ referenced: [String]) -> [String] {
+        let suffix = Self.shapeCollectionSuffix
+        return document.sortedKeys.filter { $0.hasSuffix(suffix) }.flatMap { name -> [String] in
+            guard let collection = document.value(name), collection.mapping != nil else {
+                return ["C4: `\(name)` ends in `\(suffix)` but is not a mapping of shapes."]
+            }
+            return collection.sortedKeys.map { "\(name).\($0)" }
+                .filter { !referenced.contains($0) }
+                .map {
+                    "C4: `\($0)` sits in a `*\(suffix)` "
+                        + "collection, but no workflow terminal renders it. Either a "
+                        + "terminal must name it in `workflow.renders`, or it is not a "
+                        + "shape and does not belong in a collection named for shapes."
+                }
+        }
+    }
+
+    /// C5: version coherence. VERSION is the single source of truth; every
+    /// header and meta.version must equal it.
+    private func checkVersions(_ version: String) throws -> [String] {
+        try Self.versionCarriers.flatMap { carrier -> [String] in
+            let url = root.appendingPathComponent(carrier.path)
+            guard exists(url) else {
+                return ["C5: `\(carrier.path)` is listed in versionCarriers but does not exist."]
+            }
+            let text = try readText(url)
+            let header = try checkHeader(carrier, text: text, version: version)
+            let meta = try carrier.hasMetaVersion
+                ? checkMetaVersion(carrier, text: text, version: version) : nil
+            return [header, meta].compactMap { $0 }
+        }
+    }
+
+    private func checkHeader(_ carrier: VersionCarrier, text: String, version: String) throws -> String? {
+        let match = try text.firstMatch(of: Regex(carrier.header).anchorsMatchLineEndings())
+        guard let found = match?.output[1].substring else {
+            return "C5: `\(carrier.path)` has no version header matching its pattern."
+        }
+        return found == version
+            ? nil : "C5: `\(carrier.path)` header says \(found), VERSION says \(version)."
+    }
+
+    private func checkMetaVersion(
+        _ carrier: VersionCarrier, text: String, version: String
+    ) throws -> String? {
+        let found = try parseYAML(text, name: carrier.path)?.resolve("meta.version")?.text ?? "None"
+        return found == version
+            ? nil : "C5: `\(carrier.path)` meta.version says \(found), VERSION says \(version)."
+    }
+}

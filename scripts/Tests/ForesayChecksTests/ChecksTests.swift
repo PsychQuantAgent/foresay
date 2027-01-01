@@ -1,0 +1,93 @@
+import Foundation
+import Testing
+
+@testable import ForesayChecks
+
+/// The repository this package sits in.
+private let repository = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent()
+
+/// A copy of the files the checks read, with one text replaced, so that each
+/// test breaks exactly one thing.
+private func mutated(
+    _ path: String, _ old: String, _ new: String, body: (URL) throws -> Void
+) throws {
+    let files = FileManager.default
+    let root = files.temporaryDirectory.appendingPathComponent("foresay-\(UUID().uuidString)")
+    try files.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? files.removeItem(at: root) }
+    for name in ["VERSION", "core", "extensions", "00_principles"] {
+        try files.copyItem(
+            at: repository.appendingPathComponent(name), to: root.appendingPathComponent(name))
+    }
+    let target = root.appendingPathComponent(path)
+    let text = try String(contentsOf: target, encoding: .utf8)
+    try #require(text.contains(old), "\(path) does not contain the text to replace")
+    try text.replacingOccurrences(of: old, with: new).write(to: target, atomically: true, encoding: .utf8)
+    try body(root)
+}
+
+@Suite struct ConformanceCheckTests {
+    @Test func repositoryPasses() throws {
+        #expect(try ConformanceCheck(root: repository).run().failures == [])
+    }
+
+    @Test(arguments: [
+        ("core/protocol.yaml", "\n  branch:\n", "\n  branches:\n", "C0:"),
+        ("core/protocol.yaml", "\n  renders:\n", "\n  rendered:\n", "C1: `workflow.renders` is missing entirely"),
+        ("core/protocol.yaml", "\n    clear_and_reversible:     \"Run", "\n    renamed: \"Run", "C1: branch terminals with no `renders` entry: ['renamed']"),
+        ("core/protocol.yaml", "[\"confirmation_format_shapes.disambiguation\"]", "[\"confirmation_format_shapes.nothing\"]", "C2: `workflow.renders.not_clear` names"),
+        ("core/protocol.yaml", "[\"confirmation_format_shapes.disambiguation\"]", "[]", "C2: `workflow.renders.not_clear` is empty"),
+        ("core/protocol.yaml", "[\"confirmation_format_shapes.disambiguation\"]", "{a: b}", "C2: `workflow.renders.not_clear` must be"),
+        ("core/grammar.ebnf", "\nOperationReport ", "\nOperationReportExtra ", "C3: `report_format_shapes.operation` maps to production"),
+        ("core/protocol.yaml", "\nreport_format_shapes:\n", "\nreport_format_shapes:\n  stray:\n    shape: x\n", "C4: `report_format_shapes.stray`"),
+        ("VERSION", ".", ".9", "C5: `core/protocol.yaml` header says"),
+        ("extensions/relational/protocol.yaml", "\n  version: \"", "\n  version: \"0", "C5: `extensions/relational/protocol.yaml` meta.version says"),
+        ("extensions/relational/dictionary.yaml", "# Version:", "# Edition:", "C5: `extensions/relational/dictionary.yaml` has no version header"),
+    ])
+    func oneBreakIsReported(path: String, old: String, new: String, expected: String) throws {
+        try mutated(path, old, new) { root in
+            let failures = try ConformanceCheck(root: root).run().failures
+            #expect(failures.contains { $0.hasPrefix(expected) }, "\(failures)")
+        }
+    }
+
+    @Test func missingCarrierIsReported() throws {
+        try mutated("VERSION", ".", ".") { root in
+            try FileManager.default.removeItem(
+                at: root.appendingPathComponent("extensions/relational/grammar.ebnf"))
+            let failures = try ConformanceCheck(root: root).run().failures
+            #expect(failures.count == 1 && failures[0].hasSuffix("does not exist."))
+        }
+    }
+
+    @Test func unreadableRepositoryIsNotAPass() {
+        #expect(throws: CheckError.self) {
+            try ConformanceCheck(root: URL(fileURLWithPath: "/nonexistent"))
+        }
+    }
+}
+
+@Suite struct IndexCheckTests {
+    @Test func repositoryPasses() throws {
+        #expect(try IndexCheck(root: repository).run().failures == [])
+    }
+
+    @Test(arguments: [
+        ("00_principles/INDEX.md", "| [P01](", "| P01 (", "I: `00_principles/pragmatics/P01_modal_pragmatics.md` has no INDEX.md row"),
+        ("00_principles/INDEX.md", "| [P01](", "| [P09](", "I: INDEX row `P09`"),
+        ("00_principles/INDEX.md", "| Modal Pragmatics |", "| Modality |", "I: `P01` title mismatch"),
+        ("00_principles/INDEX.md", "| Modal Pragmatics | active |", "| Modal Pragmatics | deprecated |", "I: `P01` status mismatch"),
+        ("00_principles/INDEX.md", "(pragmatics/P01_modal_pragmatics.md)", "(pragmatics/P02_multi_representation.md)", "I: INDEX row `P01` links"),
+        ("00_principles/pragmatics/P01_modal_pragmatics.md", "id: \"P01\"", "id: \"P07\"", "I: `P01_modal_pragmatics.md` frontmatter id `P07`"),
+        ("00_principles/pragmatics/P01_modal_pragmatics.md", "---\nid:", "id:", "I: `00_principles/pragmatics/P01_modal_pragmatics.md` has no YAML frontmatter."),
+        ("00_principles/pragmatics/P01_modal_pragmatics.md", "- \"MP01\":", "- \"MP77\":", "II: `P01_modal_pragmatics.md` related_to `MP77`"),
+    ])
+    func oneBreakIsReported(path: String, old: String, new: String, expected: String) throws {
+        try mutated(path, old, new) { root in
+            let failures = try IndexCheck(root: root).run().failures
+            #expect(failures.contains { $0.hasPrefix(expected) }, "\(failures)")
+        }
+    }
+}
