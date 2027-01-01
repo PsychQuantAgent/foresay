@@ -45,7 +45,7 @@ do {
         exit(report(
             try ConformanceCheck(root: repository).run(),
             title: "foresay conformance",
-            scope: " Scope: core/ linkage (C0-C4) + version coherence across spec files (C5); "
+            scope: " Scope: core/ linkage (C0-C4, C6) + version coherence across spec files (C5); "
                 + "docs/ prose is not mechanised."))
     case "index":
         exit(report(try IndexCheck(root: repository).run(), title: "foresay catalog index", scope: ""))

@@ -23,7 +23,7 @@ import Yams
 ///
 /// HONEST BOUNDARY
 ///
-/// C0-C4 check `core/protocol.yaml` and `core/grammar.ebnf` ONLY. C5 (version
+/// C0-C4 and C6 check `core/protocol.yaml` and `core/grammar.ebnf` ONLY. C5 (version
 /// coherence) additionally reads `VERSION` and the extension spec files listed
 /// in `versionCarriers`; it checks their version declarations and nothing else
 /// about them.
@@ -39,7 +39,8 @@ import Yams
 /// longer sit in a collection unnoticed. What it does NOT check is whether a
 /// collection holds the right *kind* of thing beyond that: a node with a
 /// `shape:` template that is rendered satisfies C2 and C4 whatever its content
-/// says.
+/// says. C6 checks that the lines some rules require are in the templates they
+/// apply to; whether a host writes them is not checkable here.
 public struct ConformanceCheck {
     /// C4 scans every top-level key ending in this suffix. The suffix is
     /// load-bearing, not cosmetic: naming a collection `*_format_shapes`
@@ -57,6 +58,34 @@ public struct ConformanceCheck {
         "confirmation_format_shapes.operation": "OperationConfirmation",
         "confirmation_format_shapes.disambiguation": "Disambiguation",
         "report_format_shapes.operation": "OperationReport",
+        "report_format_shapes.read_on_assumption": "ReadOnAssumption",
+        "record_format_shapes.pre_confirmed": "PreConfirmedRecord",
+    ]
+
+    struct LineRule {
+        /// The top-level node that holds the rule.
+        let node: String
+        /// How the line starts in a shape's template.
+        let marker: String
+        let shapes: [String]
+    }
+
+    /// C6: a rule that requires a line, and the shapes it applies to. C2 only
+    /// sees that a template is not empty, so a template that lost a required
+    /// line would pass it. The list is explicit for the same reason as
+    /// `grammarProductions`: a shape added later needs a row here if a line rule
+    /// covers it, and nothing derives that from the rule's prose.
+    static let lineRules = [
+        LineRule(
+            node: "residue", marker: "[Not operationalized",
+            shapes: [
+                "confirmation_format_shapes.read", "confirmation_format_shapes.operation",
+                "report_format_shapes.operation", "report_format_shapes.read_on_assumption",
+            ]),
+        LineRule(
+            node: "assumption", marker: "[Assumed:",
+            shapes: ["report_format_shapes.operation", "report_format_shapes.read_on_assumption"]),
+        LineRule(node: "undo", marker: "Undo:", shapes: ["report_format_shapes.operation"]),
     ]
 
     struct VersionCarrier {
@@ -109,13 +138,14 @@ public struct ConformanceCheck {
             + checkGrammar(referenced)
             + checkEveryShapeRendered(referenced)
             + checkVersions(version)
+            + Self.lineRules.flatMap(checkLines)
         let carriers = Self.versionCarriers.count
         return CheckResult(
             failures: failures,
             summary: """
                 ✓ foresay conformance: PASS (\(branch.count) workflow terminals, \
                 \(Set(referenced).count) shapes linked, \(carriers) version carriers at \(version))
-                  Scope: core/ linkage (C0-C4) + version coherence (C5). \
+                  Scope: core/ linkage (C0-C4, C6) + version coherence (C5). \
                 docs/ prose consistency is NOT checked here.
                 """
         )
@@ -232,6 +262,20 @@ public struct ConformanceCheck {
                         + "terminal must name it in `workflow.renders`, or it is not a "
                         + "shape and does not belong in a collection named for shapes."
                 }
+        }
+    }
+
+    /// C6: every line rule exists, and every shape it applies to has the line.
+    private func checkLines(_ rule: LineRule) -> [String] {
+        guard document.resolve("\(rule.node).rule") != nil else {
+            return ["C6: the top-level rule `\(rule.node)` is missing."]
+        }
+        return rule.shapes.filter { path in
+            let template = document.resolve("\(path).shape")?.text ?? ""
+            return !template.split(separator: "\n").contains { $0.hasPrefix(rule.marker) }
+        }.map {
+            "C6: `\($0)` has no line starting with `\(rule.marker)`, which the "
+                + "top-level rule `\(rule.node)` requires."
         }
     }
 

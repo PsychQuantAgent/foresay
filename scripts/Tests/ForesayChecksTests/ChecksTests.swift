@@ -45,6 +45,10 @@ private func mutated(
         ("VERSION", ".", ".9", "C5: `core/protocol.yaml` header says"),
         ("extensions/relational/protocol.yaml", "\n  version: \"", "\n  version: \"0", "C5: `extensions/relational/protocol.yaml` meta.version says"),
         ("extensions/relational/dictionary.yaml", "# Version:", "# Edition:", "C5: `extensions/relational/dictionary.yaml` has no version header"),
+        ("core/protocol.yaml", "      Undo: {undo}\n", "", "C6: `report_format_shapes.operation` has no line starting with `Undo:`"),
+        ("core/protocol.yaml", "      [Assumed: {reading}", "      [Took: {reading}", "C6: `report_format_shapes.read_on_assumption` has no line starting with `[Assumed:`"),
+        ("core/protocol.yaml", "      [Not operationalized", "      [Left open", "C6: `confirmation_format_shapes.read` has no line starting with"),
+        ("core/protocol.yaml", "\nundo:\n", "\nundone:\n", "C6: the top-level rule `undo` is missing."),
     ])
     func oneBreakIsReported(path: String, old: String, new: String, expected: String) throws {
         try mutated(path, old, new) { root in

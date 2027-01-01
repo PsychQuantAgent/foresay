@@ -1,14 +1,15 @@
-# Query Confirmation Examples
+# Query Examples
 
-Examples of how AI uses Foresay format to confirm understanding of data queries.
+What happens to a data query: it is asked about when it is unclear, and otherwise
+it runs. A query of ordinary cost changes nothing, so it needs no confirmation.
 
 ---
 
-## Example 1: Simple Query
+## Example 1: A clear query runs directly
 
-**User**: 看一下上個月各區的銷售
+**User**: 2024 年 11 月各區的營收總額
 
-**AI**: 我理解您要的是：
+**AI**: [執行查詢]
 
 ```
 transform Sales to RegionReport
@@ -17,33 +18,24 @@ grouped by region
 where date in [2024-11-01, 2024-11-30]
 ```
 
-這樣對嗎？
-
-**User**: 對
-
-**AI**: [執行查詢並顯示結果]
+[結果表格]
 
 ---
 
-## Example 2: Top N Query
+## Example 2: An unclear term is asked about
 
 **User**: 找出銷售最好的前10個產品
 
-**AI**: 我理解您要的是：
+**AI**: 「銷售」可能指：
 
-```
-transform Sales to TopProducts
-as product_name, sum(revenue) as total_revenue
-grouped by product_name
-ordered by total_revenue desc
-limit 10
-```
+1. **營收金額** (sum of revenue)
+2. **訂單數量** (count of orders)
 
-這樣對嗎？
+您想看的是？
 
-**User**: 對，但我要的是數量不是金額
+**User**: 數量
 
-**AI**: 了解，我更新確認：
+**AI**: [執行查詢]
 
 ```
 transform Sales to TopProducts
@@ -53,35 +45,40 @@ ordered by order_count desc
 limit 10
 ```
 
-這樣對嗎？
-
-**User**: 對
+[結果表格]
 
 ---
 
-## Example 3: Filtered Query
+## Example 3: An earlier statement supports one reading
 
-**User**: 計算VIP客戶的平均訂單金額
+Earlier in the conversation the user said: 「報表我習慣看日曆月」.
 
-**AI**: 我理解您要的是：
+**User**: 上個月各區的營收總額
+
+**AI**: [執行查詢]
 
 ```
-transform Orders to VIPMetrics
-as average(order_amount) as avg_order_value
-where customer_type = 'VIP'
+transform Sales to RegionReport
+as sum(revenue) as 總營收
+grouped by region
+where date in [2024-11-01, 2024-11-30]
 ```
 
-這樣對嗎？
+[結果表格]
 
-**User**: 對
+[採用的解讀：上個月 = 2024-11-01 至 2024-11-30，因為您說過報表習慣看日曆月。其他解讀：過去 30 天]
+
+The earlier remark was about reports in general, so it favors one reading without
+ruling out the other. The query can be run again at no cost, so it runs and says
+what it assumed.
 
 ---
 
-## Example 4: Multi-Dimension Query
+## Example 4: A correction after the result
 
-**User**: 看看各區各月的營收趨勢
+**User**: 各區每月的營收總額
 
-**AI**: 我理解您要的是：
+**AI**: [執行查詢]
 
 ```
 transform Sales to RevenueTrend
@@ -90,11 +87,11 @@ grouped by region, month(date)
 ordered by month(date) asc
 ```
 
-這樣對嗎？
+[結果表格]
 
-**User**: 對，但只看今年的
+**User**: 只看 2024 年的
 
-**AI**: 了解，我加上時間篩選：
+**AI**: [執行查詢]
 
 ```
 transform Sales to RevenueTrend
@@ -104,15 +101,33 @@ where year(date) = 2024
 ordered by month(date) asc
 ```
 
-這樣對嗎？
+[結果表格]
 
-**User**: 對
+---
+
+## Example 5: A query that is confirmed first
+
+**User**: 把 2015 年以來的每一筆點擊紀錄依使用者彙總
+
+**AI**: 我理解您要的是：
+
+```
+ClickLog
+  -> filter(date >= 2015-01-01)
+  -> group(user_id)
+  -> aggregate(clicks = count(*))
+```
+
+這會掃描約 40 TB，費用約 US$200，執行後無法退回。要執行嗎？
+
+The request is clear, but the cost is beyond what the host declared as ordinary,
+so it is not reversible (RV2) and is confirmed.
 
 ---
 
 ## Key Points
 
-1. **AI presents structured confirmation** - User doesn't need to write Foresay
-2. **User only confirms or corrects** - Simple "對/不對" responses
-3. **Iterative refinement** - If wrong, AI updates and re-confirms
-4. **Both parties reach consensus** - No ambiguity when execution starts
+1. **The user never writes Foresay** - The AI shows what it ran
+2. **A question is asked only when readings differ in what they would do**
+3. **An assumption is always stated, with the other readings**
+4. **A query is confirmed only when its cost cannot be recovered**

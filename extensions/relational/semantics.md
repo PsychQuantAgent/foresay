@@ -1,6 +1,6 @@
 # Foresay Relational Extension — Semantics
 
-> Foresay v4.0.0. The relational instance of `../../core/semantics.md`
+> Version: see `../../VERSION`. The relational instance of `../../core/semantics.md`
 > (formal semantics by citation).
 
 ## Host
@@ -42,6 +42,25 @@ the pipeline — see trigger D5.
 | `INSERT on T with V`                 | `INSERT INTO T VALUES V` |
 
 These mutate the store.
+
+## When a write is reversible
+
+Core's RV1–RV3 (`../../core/protocol.yaml` `workflow.reversible`), applied to each
+write. RV1 fails for any of them when a trigger or a downstream job sends
+something to another person, or acts on the change in a way the undo does not
+reverse.
+
+| Write | What RV3 needs before the run |
+|-------|-------------------------------|
+| `UPDATE` | the keys and the old values of every affected row, saved where the host can read them back |
+| `DELETE` | a full copy of every affected row, and of the rows a cascade removes |
+| `INSERT` | the keys of the new rows, so that they can be removed; fails where the insert replaces or merges existing rows |
+| `CREATE` | nothing of that name existed; the undo is to drop it |
+
+A transaction that is still open passes RV3: the undo is `ROLLBACK`, and the
+deadline is the commit. A backup counts only if the host has checked that it
+exists and contains the affected rows. Any other write statement (`DROP`,
+`TRUNCATE`, `ALTER`) has no row here and is tested each time.
 
 ## Pre/post-conditions the confirmation MUST surface
 

@@ -1,6 +1,6 @@
 # Foresay: A Confirmation Protocol for Human-AI Communication
 
-> **Version**: 1.2 (Whitepaper) — describes Foresay v4.0
+> **Version**: 1.2 (Whitepaper) — describes Foresay v6.0
 > **Date**: 2026-05-19 (§4 added; re-scope)
 > **Status**: Draft
 
@@ -46,7 +46,7 @@ Foresay proposes a **confirmation protocol** built on a *dryrun* — the AI work
 
 1. Humans speak naturally
 2. The AI does a **dryrun** — renders the request as a function over arguments, without committing
-3. If the dryrun is **ambiguous** → the AI presents options to disambiguate
+3. If the dryrun is **ambiguous** → the AI presents options to disambiguate, or, when the act can be undone and the human's own words favor one reading, runs that reading and states the assumption
 4. If it is **clear but not reversible** → the AI presents a structured confirmation to approve
 5. If it is **clear and reversible** → the AI runs directly, then reports what it did
 
@@ -75,20 +75,26 @@ This design choice has three critical implications:
 
 Foresay's atomic move is a **dryrun**: the AI renders "what I would do" — the request as a function over arguments — *without committing*. It then reads two properties off that dryrun and branches:
 
-- **clarity** — is there exactly one interpretation? (no residual ambiguity, no unmarked residue)
-- **reversible** — is a mistake recoverable? (state restorable, no unrecoverable cost, nothing externally observed)
+- **clarity** — do all live readings of the request come to the same operation? A reading is live when it could be offered as an option and nothing said so far rules it out. Likelihood plays no part: a host has no calibrated estimate of it, while two renderings can be compared.
+- **reversible** — is a mistake recoverable? Three tests, in order: nothing is delivered to anyone else, the cost is ordinary, and the undo has been named and checked before the run. A test that cannot be answered counts as failed.
 
 ```
 dryrun
   ¬clear              → disambiguate    → re-dryrun
+    └ a reading leads, and it is reversible
+                      → run             → report, with the assumption
   clear ∧ ¬reversible → confirm         → await → execute / iterate
-    └ pre-confirmed   → run             → report
+    └ pre-confirmed   → record          → run → report
   clear ∧ reversible  → run             → report
 ```
 
-The good state — `clarity ∧ reversible` — is **traceable**: the AI may run it directly, with no confirmation gate. But the run branch always ends in a **report**. That is the literal sense of "traceable": the run leaves a trace. Skipping the gate is sound only because a mistake is recoverable — and recovery requires the human to learn the run happened. For a read the result is the report; for an operation the AI states what it did (§2.4).
+The good state — `clarity ∧ reversible` — is **traceable**: the AI may run it directly, with no confirmation gate. But the run branch always ends in a **report**. That is the literal sense of "traceable": the run leaves a trace. Skipping the gate is sound only because a mistake is recoverable — and recovery requires the human to learn the run happened. For a read the result is the report; for an operation the AI states what it did and how to undo it (§2.4).
 
-So a confirmation is presented in exactly one case — `clear ∧ ¬reversible` — and not even there when the request itself is the confirmation: it names the irreversible act, and the payload adds nothing the requester has not seen (`workflow.pre_confirmed`). That exception is not inferred intent; a request with two plausible readings is `¬clear`. An unambiguous, recoverable request is not confirmed; it runs. Confirmation is a gate where it earns its cost, not blanket friction.
+So a confirmation is presented in exactly one case — `clear ∧ ¬reversible` — and not even there when the request itself is the confirmation: it names the irreversible act, and the payload adds nothing the requester has not seen (`workflow.pre_confirmed`). That exception is not inferred intent; a request whose readings come to different operations is `¬clear`. An unambiguous, recoverable request is not confirmed; it runs. Confirmation is a gate where it earns its cost, not blanket friction.
+
+**A leading reading** is the one exception to asking when a request is unclear. It needs a ground that comes from the requester: the wording of the request, something they said earlier, or a default they chose. A recommendation in a dictionary is not one, since it is the choice of whoever wrote the dictionary. And it never carries an irreversible act.
+
+**Evidence.** A gate that can be skipped without a trace is no gate. Before an irreversible act runs, the host must have on record the confirmation and the answer to it, a tool-level approval for this execution, or the words of the request that confirmed it. Each covers one execution (`core/protocol.yaml` `enforcement`).
 
 ### 2.3 Confirmation Formats
 
@@ -144,6 +150,8 @@ Done:
 {action} on {target}
 affected {scope}
 
+Undo: {undo}
+[Assumed: {reading}, because {ground}. Other readings: {alternatives}]
 [Not operationalized — you confirm this yourself: {residue}]
 ```
 
@@ -154,15 +162,20 @@ The bracketed residue line is not decoration carried over from the confirmation
 shapes: a report stands for the request as a whole, so the residue rule (§4.6)
 covers it on the same terms.
 
-Two things are load-bearing here:
+**Undo is part of the trace.** The gate was skipped because the act could be undone, so the report says how. After an irreversible act it says "not possible".
+
+The Assumed line appears only when the run took a leading reading (§2.2).
+
+Two more things are load-bearing here:
 
 **The tense is the content.** The operation confirmation says "This will affect
 approximately {N}" — an estimate, before the fact. The report states what
 *actually* happened. A report that echoes the estimate back has not left a
 trace; it has only repeated a prediction.
 
-**A read has no report format, and that is deliberate.** A query's result *is*
-its report — there is nothing further to render. The absence is stated here,
+**A read on a clear request has no report format, and that is deliberate.** A
+query's result *is* its report — there is nothing further to render. (A read that
+ran on a leading reading has one, because the assumption is not in the result.) The absence is stated here,
 in the protocol, and in the extension contract, rather than left to be inferred.
 Until v4.2.0 the protocol required a report on the run branch and defined no
 report shape at all; the gap survived because nothing named it. An absence that
@@ -212,11 +225,11 @@ Every assumption must be surfaced:
 - Filters clearly shown (`where status = 'active'`)
 
 **Anti-pattern**: Silently assuming "last month" means calendar month.
-**Foresay approach**: Ask user to choose between calendar month and rolling 30 days.
+**Foresay approach**: Ask the user to choose between calendar month and rolling 30 days, or, if they have said before which one they use, take that one and say so.
 
 ### 3.3 Reversible Consensus
 
-Until the user explicitly confirms:
+In the confirm branch, until the user explicitly confirms:
 - Nothing is executed
 - The interpretation can be modified
 - Additional context can be incorporated

@@ -8,6 +8,15 @@ Examples of how AI confirms understanding for data operations (not just queries)
 
 **User**: 把所有過期客戶標記為 inactive
 
+**AI**: 「過期客戶」可以指：
+
+1. **超過 180 天沒有消費**（推薦）
+2. **會員資格已到期**
+
+您指的是哪一個？
+
+**User**: 1
+
 **AI**: 我將執行以下操作：
 
 ```
@@ -16,11 +25,15 @@ SET status = 'inactive'
 WHERE last_purchase_date < today() - 180
 ```
 
-預計影響 **247 筆** 記錄。確認執行嗎？
+預計影響 **247 筆** 記錄。這個資料表沒有保存舊狀態，**此操作無法復原**。確認執行嗎？
 
 **User**: 對
 
-**AI**: 已完成。247 位客戶已標記為 inactive。
+**AI**: 已執行：UPDATE on Customers，實際影響 247 筆。復原方式：無法復原。
+
+If the host had first saved the key and the old status of every row, the update
+would be reversible: it would run after the first answer and report
+`復原方式：寫回存下的舊狀態`.
 
 ---
 

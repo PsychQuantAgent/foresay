@@ -3,7 +3,7 @@ id: "R01"
 title: "Reversibility Governs Argument Openness"
 type: "rule"
 date_created: "2026-08-06"
-date_modified: "2026-08-06"
+date_modified: "2027-01-01"
 author: "Claude"
 status: "active"
 related_to:
@@ -107,7 +107,9 @@ enumeration into a `mode` parameter, where it is harder to see.
 here means the host can restore the prior state, not that the operation sounds
 harmless. An append-only log makes *every* write irreversible in place, including
 ones that read like corrections; hosts of that kind sit entirely on the closed
-side of this rule.
+side of this rule. A host may declare that it accepts a correcting entry as the
+undo of a write (`core/protocol.yaml` `host_declaration.compensation`). That
+decides whether the write is confirmed first; it does not open the write schema.
 
 ## Provenance
 

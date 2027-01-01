@@ -260,6 +260,11 @@ spec; v2.9.0's stress test caught 3 false positives the v2.7.0 design
 *should* have caught but in practice didn't, because spec-level
 "recommended" kept losing to "this looks fine, just write it".
 
+Since 6.0.0 this covers every phase except one. Before an irreversible operation
+(deleting, sending), a completed task is not enough: the host needs the
+confirmation and its answer on record, a tool-level approval, or the
+pre-confirmed record (`core/protocol.yaml` `enforcement`).
+
 ### 5. Skip-with-reason > silent skip
 
 Counter-intuitively, the most useful effect of enforced task tracking

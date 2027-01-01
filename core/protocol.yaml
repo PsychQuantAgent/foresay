@@ -1,10 +1,11 @@
 # Foresay Core — Host-Agnostic Confirmation Protocol
-# Version: 5.1.0  (see ../VERSION)
-# Date: 2026-07-31
+# Version: 6.0.0  (see ../VERSION)
+# Date: 2027-01-01
 #
 # The host-agnostic core of Foresay: the confirmation loop, the function/argument
-# model, the confirmation-format shapes, the report-format shapes, the residue
-# rule, the disambiguation taxonomy, response types, and the workflow —
+# model, the confirmation-format, report-format, and record-format shapes, the
+# residue, assumption, and undo rules, the disambiguation taxonomy, response
+# types, the workflow, and what a host declares and keeps on record —
 # independent of any host system.
 #
 # Concrete operations, format templates, and vocabulary live in an extension
@@ -12,7 +13,7 @@
 # one. See ../extensions/README.md for the extension contract.
 
 meta:
-  version: "5.1.0"
+  version: "6.0.0"
   name: "Foresay Core Confirmation Protocol"
   description: |
     Foresay is not an input language for humans to learn. It is a structured
@@ -48,7 +49,7 @@ principles:
   - id: "P3"
     name: "Dynamic Confirmation Loop"
     description: "Consensus is reached through dialogue, not perfect first-attempt parsing."
-    rationale: "Natural language is inherently ambiguous; clarify before execute."
+    rationale: "Natural language is inherently ambiguous; clarify before an act that cannot be undone. An act that can be undone may run on a stated assumption (workflow.leading_reading)."
 
 # The Function/Argument Model
 # Full treatment: docs/concept.md §4.
@@ -120,8 +121,10 @@ confirmation_format_shapes:
 # Abstract shapes. An extension renders each concretely for its host.
 report_format_shapes:
 
-  # A read has no report shape: its result IS the report (see
-  # workflow.traceable.run_then_report). That absence is deliberate, and it is
+  # A read that ran on a clear request has no report shape: its result IS the
+  # report (see workflow.traceable.run_then_report). A read that ran on an
+  # assumption has one, below, because the assumption is not in the result. The
+  # absence for other reads is deliberate, and it is
   # stated here — an *unstated* absence is precisely the defect this section
   # repairs (issue #10).
   operation:
@@ -132,6 +135,8 @@ report_format_shapes:
       {action} on {target}
       affected {scope}
 
+      Undo: {undo}
+      [Assumed: {reading}, because {ground}. Other readings: {alternatives}]
       [Not operationalized — you confirm this yourself: {residue}]
     rule: |
       The `operation` confirmation shape says "will affect approximately
@@ -139,6 +144,36 @@ report_format_shapes:
       extent, after the fact; a report that merely repeats the estimate is not
       a trace. Residue carries over unchanged: what the rendering could not
       operationalize before the run is still not operationalized after it.
+      The Undo line follows the top-level `undo` rule, the Assumed line the
+      top-level `assumption` rule.
+
+  read_on_assumption:
+    purpose: "Return the result of a read that ran on a leading reading."
+    shape: |
+      {result}
+
+      [Assumed: {reading}, because {ground}. Other readings: {alternatives}]
+      [Not operationalized — you confirm this yourself: {residue}]
+    rule: |
+      Used only when the read ran on a leading reading. Any other read has no
+      report shape: its result is its report.
+
+# Record Format Shapes
+# Written before a run, for whoever asks afterwards why no confirmation was
+# requested. A record asks for nothing and reports nothing.
+record_format_shapes:
+
+  pre_confirmed:
+    purpose: "State, before an irreversible act runs, which words of the request confirmed it."
+    shape: |
+      Pre-confirmed by: "{request_words}"
+      Act: {action} on {target}
+      with {parameters}
+      affecting {scope}
+      Added beyond the request: nothing
+    rule: |
+      Written before the act runs. If the last line would say anything other
+      than "nothing", PC3 does not hold and the act takes the confirm branch.
 
 # Residue — a RULE, not a shape.
 # Lived at `confirmation_format_shapes.residue` until 5.0.0. It was moved out
@@ -171,6 +206,31 @@ residue:
     rendering MUST append the bracketed residue line — omitted only when there
     is no residue. Silently dropping residue is a violation: an honest
     reduction is not the same as a false claim of completeness.
+
+# Assumption — a RULE, not a shape. It constrains every report of a run that took
+# workflow.leading_reading.
+assumption:
+  rule: |
+    A run on a leading reading MUST state the reading it took, the ground for
+    it, and the other live readings. Where a term has no finite list of readings
+    ("recent"), the line states the value taken and that the boundary was open.
+    A run on a clear request has no Assumed line.
+  applies_to: |
+    Every shape that reports a run: `report_format_shapes.operation` and
+    `report_format_shapes.read_on_assumption`.
+
+# Undo — a RULE, not a shape.
+undo:
+  rule: |
+    A report of an operation MUST say how to undo it. After a reversible run it
+    names the step that passed RV3, and the deadline if that step expires. After
+    an irreversible run, whether it was confirmed or pre-confirmed, it says
+    "not possible".
+
+    When a run taken as reversible turns out not to be, the host MUST, as soon
+    as it knows, send the report again with "Undo: not possible, {reason}", and
+    withdraw or correct the listing that allowed it. The second report does not
+    stand in for the confirmation that should have come first.
 
 # Disambiguation Taxonomy
 # The KINDS of unclarity. An extension supplies concrete triggers under each.
@@ -211,31 +271,99 @@ response_types:
 # Foresay's atomic move is a DRYRUN — the AI computes "what I would do" without
 # committing — then branches on two properties read off that dryrun.
 workflow:
-  dryrun: "Given a natural-language request, render it as a function over arguments WITHOUT committing, and assess the two properties below."
+  dryrun: "Given a natural-language request, render it as a function over arguments WITHOUT committing, and assess the properties below."
 
   properties:
-    clarity:    "Exactly one interpretation — no residual ambiguity, no unmarked residue."
-    reversible: "A mistake is recoverable — state restorable, no unrecoverable cost (compute / money / quota), nothing externally observed (a sent message cannot be un-seen)."
+    clarity:    "Every live reading of the request renders to the same operation, and no residue is unmarked (see `clarity` below)."
+    reversible: "The operation passes RV1, RV2, and RV3 at its actual scope (see `reversible` below)."
+    leading_reading: "One live reading has a ground the others lack (see `leading_reading` below). Assessed only when clarity does not hold."
     pre_confirmed: "The request itself confirms the irreversible act (see `pre_confirmed` below). Assessed only when clarity holds and reversible does not."
 
+  # Every request falls in exactly one of these.
   branch:
-    not_clear:                "Disambiguate (per the disambiguation taxonomy), then re-dryrun."
-    clear_and_not_reversible: "Confirm — render the format shape, await the user, then execute or iterate."
-    clear_not_reversible_pre_confirmed: "Run — the request was the confirmation; then report what was done."
     clear_and_reversible:     "Run directly — then report what was done."
+    clear_not_reversible_pre_confirmed: "Write the pre-confirmed record, then run, then report what was done."
+    clear_and_not_reversible: "Every other clear, irreversible request. Confirm — render the format shape, await the user, then execute and report, or iterate."
+    leading_reading_and_reversible: "Not clear, but a leading reading exists and its operation is reversible. Run that reading — then report what was done and what was assumed."
+    not_clear:                "Every other unclear request. Disambiguate (per the disambiguation taxonomy), then re-dryrun."
 
   # Which shape each terminal renders. This map is the linkage that was missing:
   # without it the workflow named no shape collection at all, so a terminal could
   # carry a normative MUST with no artifact behind it and nothing would notice.
   # Kept in sync with `branch` by `foresay-check conformance` (issue #10).
   renders:
-    not_clear:                ["confirmation_format_shapes.disambiguation"]
-    clear_and_not_reversible: ["confirmation_format_shapes.read", "confirmation_format_shapes.operation"]
     # Only the operation report is listed: for a read the result IS the report,
     # so there is nothing to render. See traceable.run_then_report below.
     clear_and_reversible:     ["report_format_shapes.operation"]
-    # The request stood in for the confirmation, so only the trace is owed.
-    clear_not_reversible_pre_confirmed: ["report_format_shapes.operation"]
+    clear_not_reversible_pre_confirmed: ["record_format_shapes.pre_confirmed", "report_format_shapes.operation"]
+    clear_and_not_reversible: ["confirmation_format_shapes.read", "confirmation_format_shapes.operation", "report_format_shapes.operation"]
+    leading_reading_and_reversible: ["report_format_shapes.operation", "report_format_shapes.read_on_assumption"]
+    not_clear:                ["confirmation_format_shapes.disambiguation"]
+
+  clarity:
+    definition: |
+      Every live reading of the request renders to the same operation, and no
+      residue is unmarked. Two readings are the same operation when their
+      function, target, parameters, and scope are all the same.
+    live_reading: |
+      A reading is live when the host can state it as an option in a
+      disambiguation and nothing in the request or the conversation rules it
+      out. An earlier statement that fixes what a term means rules out the
+      others. A host MUST NOT drop a live reading because it seems unlikely.
+    open_parameter: |
+      An argument the request does not mention is an open parameter, not a second
+      reading. The host states the value it chose: in the confirmation, in the
+      report, or beside the result of a read. For an irreversible
+      act that value is excess under PC3, so the act takes the confirm branch.
+    rationale: |
+      No probability is involved. A host has no calibrated estimate of how likely
+      a reading is, and two hosts could not compare theirs. Whether two readings
+      come to the same operation can be checked by rendering both.
+
+  leading_reading:
+    definition: |
+      Exactly one live reading is supported by a ground from `grounds`. The list
+      is closed: a reason that merely resembles one of these is not a ground.
+    grounds:
+      - id: "LR1"
+        rule: "Wording in the request that fits this reading and not the others."
+      - id: "LR2"
+        rule: "Something the requester said earlier in the conversation that favors this reading without ruling out the others."
+      - id: "LR3"
+        rule: "A default the requester has set or chosen in words."
+    not_grounds: |
+      A recommendation by the host or by a dictionary is not a ground: it is the
+      choice of whoever wrote it, not of the requester. Not objecting to an
+      earlier run is not choosing.
+    limit: |
+      A leading reading never carries an irreversible act. It does not satisfy
+      PC1, and it does not replace a confirmation.
+
+  reversible:
+    definition: "RV1, RV2, and RV3 all pass, for this operation at its actual scope."
+    tests:
+      - id: "RV1"
+        name: "nothing delivered"
+        ask: |
+          Does it avoid delivering anything to another person, and avoid
+          triggering an outside process whose effect the undo does not reverse?
+          Publishing counts as delivery. Storage, sync, a change to a shared
+          record that notifies nobody, and answering a read do not.
+      - id: "RV2"
+        name: "ordinary cost"
+        ask: |
+          Does it stay within the ordinary cost of a request of this kind
+          (host_declaration.ordinary_cost)?
+      - id: "RV3"
+        name: "verified undo"
+        ask: |
+          Has the host, before the run, named the step that restores the prior
+          state of everything in scope, and verified that what the step needs
+          exists? An undo that expires states its deadline. A read changes
+          nothing and passes.
+    uncertain: |
+      A test the host cannot answer counts as failed. The operation is then not
+      reversible.
 
   traceable:
     definition: "clarity AND reversible. A traceable dryrun runs without a confirmation gate."
@@ -244,25 +372,21 @@ workflow:
       is that the run leaves a trace. Skipping the confirmation gate is sound
       only because a mistake is recoverable, and recovery requires the human
       to learn the run happened. For a read the result is itself the report;
-      for an operation the AI MUST state what was done.
+      for an operation the AI MUST state what was done and how to undo it.
 
   pre_confirmed:
-    definition: "clarity AND NOT reversible AND the request confirms the act. The request stands in for the confirmation; the run still ends in a report."
+    definition: "clarity AND NOT reversible AND the request confirms the act. The request stands in for the confirmation; the run is preceded by a record and ends in a report."
     conditions:
       - id: "PC1"
         name: "clarity"
-        rule: "Exactly one interpretation. Pre-confirmation is not inferred intent: a request that admits two plausible readings is not_clear and goes to disambiguation."
+        rule: "`clarity` holds. Pre-confirmation is not inferred intent: a request whose live readings come to different operations goes to disambiguation, also when one of them leads."
       - id: "PC2"
         name: "named act"
         rule: "The request names the irreversible act itself ('change X and push it', 'deploy the site'), not only the change that would precede it."
       - id: "PC3"
         name: "no excess"
         rule: "The payload contains nothing the request did not specify, and nothing the requester has not seen. Text the AI wrote and the requester has not read is excess."
-    host_scope: |
-      A host MUST list, as a closed enumeration, the acts a request may
-      pre-confirm; an act outside the list takes the confirm branch. By default
-      an act whose payload reaches a party other than the requester (a message,
-      a submission, a post that others read) is outside the list.
+    host_scope: "The act is listed in host_declaration.pre_confirmable_acts."
     delegation: |
       A confirmation does not travel as a relayed claim. When one host delegates
       a task to another, the task carries the original request verbatim as its
@@ -274,15 +398,63 @@ workflow:
       rendering it back is a round-trip that carries no new information. When the
       AI inferred or added anything, the gate is doing its job and stays.
 
+# Host Declaration
+# What a host states in advance, in a place the requester can read. A declaration
+# exists before the request it is used for; one written during the run does not
+# count.
+host_declaration:
+  reversible_operations: |
+    A host MAY list operation types it has already tested, each with its undo and
+    the conditions under which the listing holds. Anything not listed goes
+    through RV1-RV3 each time. A listing cannot waive RV1. An extension, whose
+    operation set is closed, MUST say in its semantics.md how each operation is
+    tested.
+  ordinary_cost: |
+    What a request of each kind may spend without asking. Where nothing is
+    declared: money is never ordinary; the compute and quota of a single lookup
+    are.
+  compensation: |
+    A compensating step (a revert commit, a correcting entry) leaves the original
+    in place, so it does not restore the prior state. It passes RV3 only where
+    the host lists the operation type and states that it accepts compensation as
+    the undo. Accepting compensation does not open the write schema (Foresay R01).
+  pre_confirmable_acts: |
+    A host MUST list, as a closed enumeration, the acts a request may
+    pre-confirm; an act outside the list takes the confirm branch. By default an
+    act whose payload reaches a party other than the requester (a message, a
+    submission, a post that others read) is outside the list.
+
 # Enforcement
 # Foresay is a protocol, not a runtime — it cannot enforce itself. A host LLM
 # can skip phases under conversational load. See ../extensions/README.md.
 enforcement:
   statement: "Foresay specifies the protocol; enforcing it is the host's responsibility."
+  irreversible: |
+    Before executing an operation that is not reversible, a host MUST have one of
+    the evidences below in a record the requester can read afterwards. Each
+    covers one execution: its function, target, and parameters are those
+    executed, and the actual scope does not exceed the scope shown.
+  evidence:
+    - id: "EN1"
+      rule: "The rendered confirmation, followed by the requester's assent to it."
+    - id: "EN2"
+      rule: "A tool-level approval that showed the action, target, parameters, and scope, and that the requester granted for this execution. A standing allow rule is not EN2. EN2 satisfies the confirm branch."
+    - id: "EN3"
+      rule: "The pre-confirmed record (record_format_shapes.pre_confirmed), written before the run."
+  evidence_is_closed: |
+    The list is closed. A task-tracker entry is not evidence: it can be marked
+    done without any confirmation having been shown.
+  audit: |
+    Checkable afterwards from the record alone: every irreversible execution is
+    preceded by its own EN1, EN2, or EN3 that matches it, and no evidence is used
+    twice.
   recommendation: |
-    An adopting host SHOULD bind each workflow phase to a commitment device
-    that makes a skipped phase observable (e.g. one task-tracker entry per
+    For every other phase, an adopting host SHOULD bind the phase to a commitment
+    device that makes a skipped phase observable (e.g. one task-tracker entry per
     phase). Demonstrated in examples/email_archive_case_study.md.
+  limit: |
+    A record shows that a gate was skipped; it does not stop the act. Where the
+    host has a tool-level approval it SHOULD use EN2, which does.
 
 # Extensions
 # An extension specializes this core for one host. See ../extensions/README.md
@@ -292,6 +464,21 @@ extensions:
   canonical: "relational"
 
 changelog:
+  - version: "6.0.0"
+    date: "2027-01-01"
+    breaking:
+      - "clarity is redefined: every live reading renders to the same operation. It was 'exactly one interpretation'. No probability is involved."
+      - "reversible is decided by three tests, RV1-RV3; a test that cannot be answered counts as failed."
+      - "enforcement: an irreversible execution MUST be preceded by evidence EN1, EN2, or EN3. It was a SHOULD. A task-tracker entry is not evidence."
+      - "MOVED workflow.pre_confirmed.host_scope's enumeration to host_declaration.pre_confirmable_acts."
+    changes:
+      - "New terminal leading_reading_and_reversible: an unclear request may run on a leading reading when that is reversible, and the report states the assumption."
+      - "New shapes report_format_shapes.read_on_assumption and record_format_shapes.pre_confirmed."
+      - "New rules assumption and undo; report_format_shapes.operation gains both lines."
+      - "New node host_declaration: reversible operations, ordinary cost, compensation, pre-confirmable acts."
+      - "clear_and_not_reversible also renders the operation report; it always ended in one, but did not say so."
+      - "conformance check gains C6: a shape that a line rule applies to carries the line."
+
   - version: "5.1.0"
     date: "2026-10-31"
     changes:

@@ -33,12 +33,16 @@ An extension's `protocol.yaml` `meta.extends` MUST point at
 - **A host-semantics citation** — `semantics.md` maps each operation to the
   host's own, pre-existing formal operation. Foresay invents no semantics (§4.4).
 - **A report format** — how this host states what a directly-run operation
-  actually did. The traceable branch skips the confirmation gate, so the report
+  actually did, and how to undo it. The traceable branch skips the confirmation gate, so the report
   is what it owes instead; an extension that renders confirmations but no report
-  leaves that branch undefined. There is deliberately **no read report**: a
-  read's result *is* its report, so there is nothing to render. That absence is
+  leaves that branch undefined. There is deliberately **no report
+  for a read on a clear request**: its result *is* its report, so there is nothing
+  to render. A read that ran on a leading reading has one, for the assumption. That absence is
   stated rather than left silent — an unstated absence is invisible, which is
   how the core carried a report obligation with no report shape until v4.2.0.
+
+- **How each operation is tested for reversibility** — `semantics.md` says, per
+  operation, what RV1–RV3 need (core `workflow.reversible`).
 
 ## Versioned extension
 
@@ -64,8 +68,16 @@ reference example of building an extension for a non-relational host:
 
 Foresay is a *protocol*, not a *runtime*. A perfectly-written confirmation
 protocol can still be skipped by a host LLM under conversational load — Foresay
-has no recourse of its own. An adopting host SHOULD bind each protocol phase
-(`core/protocol.yaml` `workflow`) to a commitment device that makes a skipped
-phase observable; the email case study uses a task-tracker entry per phase.
+has no recourse of its own. What it asks of the host depends on what a skipped
+phase costs:
+
+- **Before an irreversible operation runs**, the host MUST have evidence on
+  record: the confirmation and the answer to it, a tool-level approval for this
+  execution, or the pre-confirmed record (`core/protocol.yaml` `enforcement`).
+  A task-tracker entry does not count.
+- **For every other phase**, an adopting host SHOULD bind the phase to a
+  commitment device that makes skipping it observable; the email case study uses
+  a task-tracker entry per phase.
+
 Foresay's responsibility ends at specifying the protocol — enforcing it is the
 host's.

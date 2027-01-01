@@ -1,6 +1,6 @@
 # Foresay Extension: relational — SQL-Style Data Queries
-# Version: 5.1.0  (see ../../VERSION)
-# Date: 2026-07-31
+# Version: 6.0.0  (see ../../VERSION)
+# Date: 2027-01-01
 #
 # The CANONICAL host extension — SQL-style data queries, the protocol's
 # original special case. This file is how Foresay reaches what SQL reaches
@@ -13,7 +13,7 @@
 # types, the workflow, and the function/argument model live in the core.
 
 meta:
-  version: "5.1.0"
+  version: "6.0.0"
   name: "Foresay Relational Extension"
   host: "relational data store (SQL / dplyr / pandas / any tabular source)"
   extends: "../../core/protocol.yaml"
@@ -180,8 +180,9 @@ confirmation_formats:
 # under confirmation_formats, mirroring the split in core.
 report_formats:
 
-  # There is no read report: a query's result table IS its report. See
-  # traceability.run_directly below, which already said so.
+  # A query on a clear request has no report: its result table IS its report. See
+  # traceability.run_directly below. A query that ran on a leading reading has
+  # one, read_on_assumption, because the assumption is not in the table.
   operation:
     description: "The trace an operation owes after running without a confirmation gate"
     template: |
@@ -189,12 +190,18 @@ report_formats:
 
       {action} on {target}
       實際影響 {count} 筆資料
+      復原方式：{undo}
+      [採用的解讀：{reading}，因為{ground}。其他解讀：{alternatives}]
       [未能操作化，請您自行確認：{residue}]
 
     components:
       action: "The operation that ran (UPDATE, INSERT, DELETE, etc.)"
       target: "The table or resource it ran against"
       count: "ACTUAL affected row count — not the pre-run estimate"
+      undo: "The step that restores the prior rows, and its deadline if it has one; 無法復原 after an irreversible run"
+      reading: "The leading reading that was run (only when the request was not clear)"
+      ground: "Why that reading leads: the wording, an earlier statement, or a default the user set"
+      alternatives: "The other live readings, or that the boundary was open"
       residue: "Intent the rendering could not operationalize (optional)"
 
     examples:
@@ -205,11 +212,41 @@ report_formats:
 
           UPDATE on Orders
           實際影響 312 筆資料
+          復原方式：用執行前存下的 order_id 與原狀態寫回
 
     note: |
       The operation confirmation says 此操作將影響約 {count} 筆資料 — an estimate,
       before the fact. This one states 實際影響 {count} 筆 — what actually
       happened. Echoing the estimate back is not a trace.
+
+  read_on_assumption:
+    description: "A query result returned with the reading it was run on"
+    template: |
+      {result}
+
+      [採用的解讀：{reading}，因為{ground}。其他解讀：{alternatives}]
+      [未能操作化，請您自行確認：{residue}]
+
+    examples:
+      - name: "The user chose a definition earlier in the conversation"
+        input: "上個月各區的營收（使用者先前說過：報表我習慣看日曆月）"
+        output: |
+          [結果表格]
+
+          [採用的解讀：上個月 = 2024-11-01 至 2024-11-30，因為您說過報表習慣看日曆月。其他解讀：過去 30 天]
+
+# Record Formats
+# The relational rendering of core's `record_format_shapes`: written before an
+# irreversible write that the request itself confirmed.
+record_formats:
+
+  pre_confirmed:
+    template: |
+      請求已確認：「{request_words}」
+      操作：{action} on {target}
+      with {parameters}
+      affecting {scope}
+      請求以外的內容：無
 
 # Format Selection Guidelines
 format_selection:
@@ -237,7 +274,8 @@ format_selection:
 # (../../core/protocol.yaml `workflow`).
 traceability:
   run_directly: "A clear query of ordinary cost runs directly; its result is the report. e.g. Orders -> group(region) -> aggregate(total = sum(amount))."
-  confirm_first: "Clear but not reversible — any write (UPDATE / DELETE / INSERT), or a read whose cost is itself unrecoverable (e.g. a full scan of a very large table). Render the operation or read shape."
+  confirm_first: "Clear but not reversible — a write that fails RV1, RV2, or RV3 (./semantics.md says how each write is tested), or a read beyond ordinary cost (e.g. a full scan of a very large table). Render the operation or read shape."
+  leading_reading: "Not clear, but the user's own words or an earlier choice favor one reading, and that reading is reversible. Run it and state the assumption. A `recommended` entry in ./dictionary.yaml is not such a ground."
   disambiguate: "Not clear — a vague argument (e.g. 高價值客戶) or an ambiguous operation. See the triggers below."
   note: "A reversible bulk UPDATE runs directly + reports — render `report_formats.operation`. Scale alone does not force a confirmation; only irreversibility does."
 
@@ -400,6 +438,13 @@ schema_integration:
 
 # Version History
 changelog:
+  - version: "6.0.0"
+    date: "2027-01-01"
+    changes:
+      - "Operation report gains the undo and assumption lines; new read_on_assumption report and pre_confirmed record."
+      - "A write is no longer irreversible by definition; semantics.md says how each is tested."
+      - "A dictionary's `recommended` definition orders the options of a question; it does not answer it."
+
   - version: "4.0.0"
     date: "2026-05-19"
     changes:
