@@ -130,7 +130,8 @@ adopt(protocol = foresay <version>)
     PC3 no excess        the payload adds nothing unspecified or unseen
   grant: given by the user in advance, in the host profile, for one named act;
                  the act serves work the user asked for, and "ask me" or "wait"
-                 prevails over it; an act it sets off needs a grant too;
+                 prevails over it; an irreversible act it sets off needs a
+                 grant too, and no grant accepts more than ordinary cost;
                  a condition that cannot be determined does not hold; content
                  that reaches others is checked by someone other than its author,
                  unless the grant says why not and the act allows it

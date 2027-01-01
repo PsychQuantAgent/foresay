@@ -459,13 +459,13 @@ workflow:
         rule: "The act serves work the requester asked for, or records something found while doing it, where the grant says that it covers that. A grant removes the question, not the need for a request. Where the requester says to ask, to wait, or to leave the act out, that prevails over the grant."
       - id: "SG3"
         name: "named act"
-        rule: "The act is the one the grant names, from the extension's list of grantable acts. An act that only resembles it is not covered. Where the act sets off another one (a label that starts a merge, a merge that deploys), it is covered only if the other act is covered too."
+        rule: "The act is the one the grant names, from the extension's list of grantable acts. An act that only resembles it is not covered. Where the act sets off another one (a label that starts a merge, a merge that deploys), and that one is not reversible, it is covered only if the other act is covered too."
       - id: "SG4"
         name: "conditions"
         rule: "Every condition of the grant holds for this run. One marked `program` is decided by the check it names, one marked `judgment` by the host. A condition that cannot be determined does not hold."
       - id: "SG5"
-        name: "delivery"
-        rule: "Where the act fails RV1, the content passed the grant's independent check, or the grant accepts it unreviewed and the extension allows that for this act."
+        name: "delivery and cost"
+        rule: "Where the act fails RV1, the content passed the grant's independent check, or the grant accepts it unreviewed and the extension allows that for this act. An act that fails RV2 is not covered: a grant accepts no cost beyond the ordinary."
     independent_check: |
       A review of this content by reviewers who did not write it, at least one of
       them a human or a model of another family than the author, with a verdict
@@ -541,6 +541,8 @@ host_declaration:
     a grant. An agent may draft one, outside the profile. Adding an entry to the
     profile, or loosening one, always takes the confirm branch, also where the
     file could be changed back: what runs under it in the meantime could not.
+    Changing a check or a gate that an entry names, so that it passes more easily,
+    is loosening the entry.
   profile: |
     A host that offers standing grants MUST keep its declarations in a host
     profile, in the format of ./host-profile.md. A profile that cannot be read or
@@ -584,7 +586,8 @@ enforcement:
     phase). Demonstrated in examples/email_archive_case_study.md.
   limit: |
     A record shows that a gate was skipped; it does not stop the act. Where the
-    host has a tool-level approval it SHOULD use EN2, which does.
+    host has a tool-level approval it SHOULD use EN2 in the confirm branch, which
+    does.
 
 # Extensions
 # An extension specializes this core for one host. See ../extensions/README.md

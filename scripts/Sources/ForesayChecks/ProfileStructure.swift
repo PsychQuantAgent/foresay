@@ -103,6 +103,26 @@ private func kindProblems(_ node: Node?, kind: ProfileField.Kind, path: String) 
 }
 
 extension Node {
+    /// Texts of the scalars and kinds of the collections whose tag says something
+    /// else than the same content would without one. Everything here is read by its
+    /// text, so such a tag would make the YAML and the printed JSON disagree.
+    var meaningfulTags: [String] {
+        switch self {
+        case .scalar(let scalar):
+            let untagged = scalar.style == .plain
+                ? Node(scalar.string, .implicit, .plain).tag.description : "tag:yaml.org,2002:str"
+            return tag.description == untagged ? [] : ["`\(tag.description)` on `\(scalar.string)`"]
+        case .mapping(let mapping):
+            let inner = mapping.flatMap { $0.key.meaningfulTags + $0.value.meaningfulTags }
+            return (tag.description == "tag:yaml.org,2002:map" ? [] : ["`\(tag.description)` on a mapping"]) + inner
+        case .sequence(let sequence):
+            let inner = sequence.flatMap(\.meaningfulTags)
+            return (tag.description == "tag:yaml.org,2002:seq" ? [] : ["`\(tag.description)` on a list"]) + inner
+        case .alias:
+            return ["an alias that stands for nothing"]
+        }
+    }
+
     /// `true` and `false`, and none of YAML's other spellings.
     var strictBool: Bool? {
         guard scalar?.style == .plain else { return nil }

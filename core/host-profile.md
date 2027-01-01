@@ -36,8 +36,9 @@ does not parse the YAML itself, so that there is one reading of the format.
 | `standing_grants` | no | Permissions given in advance. |
 
 A field that is not in these tables is an error, so that a misspelled condition does
-not pass unnoticed. So is a field that appears twice. `true` and `false` are written
-out, and numbers are plain digits.
+not pass unnoticed. So is a field that appears twice, and a YAML tag (`!!null`, `!x`) that
+changes what a value or a field is. `true` and `false` are written out, and numbers
+are plain digits.
 
 ## `reversible_operations`
 

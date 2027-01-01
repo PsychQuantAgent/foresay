@@ -41,6 +41,7 @@ public struct ProfileCheck {
             return .invalid([error.description])
         }
         let structure = structureProblems(node, fields: ProfileField.profile, path: "profile")
+            + (node?.meaningfulTags ?? []).map { "the YAML tag \($0) changes what it means." }
         guard structure.isEmpty else { return .invalid(structure) }
         guard let profile = node.flatMap(HostProfile.init) else {
             return .invalid(["the profile cannot be read in one way only."])

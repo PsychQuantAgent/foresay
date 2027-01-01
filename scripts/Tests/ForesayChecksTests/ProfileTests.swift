@@ -27,6 +27,7 @@ private func problems(_ text: String) throws -> [String] {
         else { Issue.record("the example is not valid"); return }
         #expect(profile.standingGrants?.map(\.id) == [
             "push-topic-branch", "open-issue-in-own-repository", "upload-own-recording", "merge-after-pipeline",
+            "close-issue-after-pipeline",
         ])
         let json = try JSONEncoder().encode(profile)
         #expect(try JSONDecoder().decode(HostProfile.self, from: json) == profile)
@@ -66,6 +67,10 @@ private func problems(_ text: String) throws -> [String] {
         ("incidental_text:\n", "undo_window_hours: 010\nincidental_text:\n", "must be a whole number above 0"),
         ("incidental_text:\n", "undo_window_hours: 24:00\nincidental_text:\n", "must be a whole number above 0"),
         ("    reason: \"The requester starts", "    !note conditions: [{text: \"only private\", checked_by: judgment}]\n    reason: \"The requester starts", "`conditions` more than once"),
+        ("    unreviewed: \"A topic", "    unreviewed: !!null \"A topic", "the YAML tag"),
+        ("    reason: \"The requester starts", "    reason: !!binary \"The requester starts", "the YAML tag"),
+        ("    delivers: true\n    independent_check:", "    delivers: !!str true\n    independent_check:", "the YAML tag"),
+        ("standing_grants:\n", "standing_grants: !odd\n", "the YAML tag"),
         ("    reason: \"The requester starts", "    !x delivers: false\n    reason: \"The requester starts", "`delivers` more than once"),
         ("act: push_branch", "act: push_default_branch", "does not allow `push_default_branch` to deliver unreviewed"),
         ("      tests: \"the repository's CI\"\n", "", "independent_check.tests` is missing"),
