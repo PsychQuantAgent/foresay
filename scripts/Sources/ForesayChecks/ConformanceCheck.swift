@@ -71,7 +71,17 @@ public struct ConformanceCheck {
         let line: String
         /// The same line in the grammar.
         let nonterminal: String
+        /// Must the grammar require it, rather than allow it?
+        let required: Bool
         let shapes: [String]
+
+        init(rule: String, line: String, nonterminal: String, required: Bool = false, shapes: [String]) {
+            self.rule = rule
+            self.line = line
+            self.nonterminal = nonterminal
+            self.required = required
+            self.shapes = shapes
+        }
     }
 
     /// C6's data. C2 only sees that a template is not empty, so a template that
@@ -89,7 +99,8 @@ public struct ConformanceCheck {
                 "report_format_shapes.operation", "report_format_shapes.read_with_notes",
             ]),
         LineRule(
-            rule: "gate_reason.rule", line: "[Not reversible: {reason}]", nonterminal: "GateReasonLine",
+            rule: "gate_reason.rule", line: "Not reversible: {reason}", nonterminal: "GateReasonLine",
+            required: true,
             shapes: ["confirmation_format_shapes.read", "confirmation_format_shapes.operation"]),
         LineRule(
             rule: "assumption.rule",
@@ -97,7 +108,7 @@ public struct ConformanceCheck {
             nonterminal: "AssumptionLine",
             shapes: ["report_format_shapes.operation", "report_format_shapes.read_with_notes"]),
         LineRule(
-            rule: "undo.rule", line: "Undo: {undo}", nonterminal: "UndoLine",
+            rule: "undo.rule", line: "Undo: {undo}", nonterminal: "UndoLine", required: true,
             shapes: ["report_format_shapes.operation"]),
         LineRule(
             rule: "workflow.clarity.open_parameter", line: "[Chosen: {open_parameters}]",
@@ -111,24 +122,29 @@ public struct ConformanceCheck {
             ]),
         LineRule(
             rule: "record_format_shapes.pre_confirmed.rule", line: #"Pre-confirmed by: "{request_words}""#,
-            nonterminal: "RequestWords", shapes: ["record_format_shapes.pre_confirmed"]),
+            nonterminal: "RequestWords", required: true, shapes: ["record_format_shapes.pre_confirmed"]),
         LineRule(
             rule: "record_format_shapes.pre_confirmed.rule", line: "Added beyond the request: nothing",
-            nonterminal: "'Added beyond the request: nothing'",
+            nonterminal: "'Added beyond the request: nothing'", required: true,
             shapes: ["record_format_shapes.pre_confirmed"]),
+        LineRule(
+            rule: "host_declaration.incidental_text", line: "[Incidental text: {incidental_text}]",
+            nonterminal: "IncidentalLine", shapes: ["record_format_shapes.pre_confirmed"]),
     ]
 
-    /// C7: what each terminal owes. C1-C4 accept any linkage that is complete,
-    /// so a run branch linked to a question, which is issue #10 again, would pass
-    /// them.
-    static let owedShapes = [
-        "clear_and_reversible": ["report_format_shapes.operation"],
+    /// C7: what each terminal renders, no less and no more. C1-C4 accept any
+    /// linkage that is complete, so a run branch linked to a question, which is
+    /// issue #10 again, would pass them.
+    static let linkage = [
+        "clear_and_reversible": [
+            "report_format_shapes.operation", "report_format_shapes.read_with_notes",
+        ],
         "clear_not_reversible_pre_confirmed": [
             "record_format_shapes.pre_confirmed", "report_format_shapes.operation",
         ],
         "clear_and_not_reversible": [
             "confirmation_format_shapes.read", "confirmation_format_shapes.operation",
-            "report_format_shapes.operation",
+            "report_format_shapes.operation", "report_format_shapes.read_with_notes",
         ],
         "leading_reading_and_reversible": [
             "report_format_shapes.operation", "report_format_shapes.read_with_notes",
@@ -142,6 +158,19 @@ public struct ConformanceCheck {
         ("workflow.leading_reading.grounds", ["LR1", "LR2", "LR3"]),
         ("workflow.pre_confirmed.conditions", ["PC1", "PC2", "PC3"]),
         ("enforcement.evidence", ["EN1", "EN2", "EN3"]),
+    ]
+
+    /// C7: texts other parts of the protocol point to or depend on. Only their
+    /// presence is checked; a text that says the opposite of what it should is
+    /// for a reader to find.
+    static let requiredTexts = [
+        "enforcement.irreversible", "enforcement.evidence_is_closed",
+        "workflow.unit", "workflow.clarity.definition", "workflow.clarity.live_reading",
+        "workflow.reversible.uncertain", "workflow.leading_reading.limit",
+        "workflow.pre_confirmed.delegation", "requester.definition",
+        "host_declaration.rule", "host_declaration.reversible_operations",
+        "host_declaration.ordinary_cost", "host_declaration.undo_window",
+        "host_declaration.compensation", "host_declaration.pre_confirmable_acts",
     ]
 
     struct VersionCarrier {
@@ -163,13 +192,14 @@ public struct ConformanceCheck {
         VersionCarrier(path: "core/grammar.ebnf", header: ebnfHeader, hasMetaVersion: false),
         VersionCarrier(path: "extensions/relational/protocol.yaml", header: yamlHeader, hasMetaVersion: true),
         VersionCarrier(path: "extensions/relational/grammar.ebnf", header: ebnfHeader, hasMetaVersion: false),
-        VersionCarrier(path: "extensions/relational/dictionary.yaml", header: yamlHeader, hasMetaVersion: false),
+        VersionCarrier(path: "extensions/relational/dictionary.yaml", header: yamlHeader, hasMetaVersion: true),
     ]
     private static let yamlHeader = #"^# Version:\s*(\S+)"#
     private static let ebnfHeader = #"^\s*\*\s*Version:\s*(\S+)"#
 
     let root: URL
     let document: Node
+    /// core/grammar.ebnf without its comments.
     let grammar: String
 
     public init(root: URL) throws {
@@ -180,6 +210,7 @@ public struct ConformanceCheck {
         }
         self.document = document
         grammar = try readText(root.appendingPathComponent("core/grammar.ebnf"))
+            .replacing(/\/\*(?:[^*]|\*(?!\/))*\*\//, with: "")
     }
 
     public func run() throws -> CheckResult {
@@ -331,32 +362,53 @@ public struct ConformanceCheck {
         return try rule.shapes.flatMap { path -> [String] in
             let template = (document.resolve("\(path).shape")?.text ?? "").split(separator: "\n")
             let inTemplate = template.contains { $0.trimmingCharacters(in: .whitespaces) == rule.line }
-            let inGrammar = try productionBody(of: path).contains(rule.nonterminal)
+            let inGrammar = try mentions(rule, in: productionBody(of: path))
             return [
                 inTemplate ? nil : "C6: `\(path)` has no line `\(rule.line)`, which `\(rule.rule)` requires.",
                 inGrammar
                     ? nil
-                    : "C6: the production for `\(path)` has no \(rule.nonterminal), which `\(rule.rule)` requires.",
+                    : "C6: the production for `\(path)` has no \(rule.required ? "required " : "")"
+                        + "\(rule.nonterminal), or it is not defined; `\(rule.rule)` requires it.",
             ].compactMap { $0 }
         }
     }
 
-    /// C7: every terminal renders what it owes, and the closed lists are whole.
+    /// Does a production contain the line: not in a comment, defined, and, where
+    /// the rule requires it, not inside `[...]` or `{...}`?
+    private func mentions(_ rule: LineRule, in body: String) throws -> Bool {
+        guard rule.nonterminal.first != "'" else { return body.contains(rule.nonterminal) }
+        let searched = rule.required ? withoutOptionalParts(body) : body
+        let names = searched.split { !($0.isLetter || $0.isNumber || $0 == "_") }.map(String.init)
+        return try names.contains(rule.nonterminal) && definesProduction(rule.nonterminal)
+    }
+
+    /// Removes `[...]` and `{...}`, innermost first.
+    private func withoutOptionalParts(_ body: String) -> String {
+        let shorter = body.replacing(/\[[^\[\]]*\]|\{[^{}]*\}/, with: " ")
+        return shorter == body ? body : withoutOptionalParts(shorter)
+    }
+
+    /// C7: every terminal renders exactly what it owes, the closed lists are
+    /// whole, and the texts the branches depend on are there.
     private func checkObligations(_ renders: Node?) -> [String] {
-        let owed = Self.owedShapes.sorted { $0.key < $1.key }.flatMap { terminal, shapes -> [String] in
+        let linkage = Self.linkage.sorted { $0.key < $1.key }.compactMap { terminal, expected -> String? in
             let rendered = shapePaths(renders?.value(terminal)) ?? []
-            return shapes.filter { !rendered.contains($0) }.map {
-                "C7: `workflow.renders.\(terminal)` does not name `\($0)`, which that branch owes."
+            return Set(rendered) == Set(expected)
+                ? nil
+                : "C7: `workflow.renders.\(terminal)` is \(quotedList(rendered)), expected \(quotedList(expected))."
+        }
+        let lists = Self.closedLists.flatMap { path, members -> [String] in
+            let items = document.resolve(path)?.sequence.map(Array.init) ?? []
+            let found = items.map { $0.value("id")?.text ?? "None" }
+            guard found == members else {
+                return ["C7: `\(path)` has \(quotedList(found)), expected \(quotedList(members))."]
+            }
+            return items.filter { ($0.value("rule") ?? $0.value("ask"))?.text == nil }.map {
+                "C7: `\(path)` \($0.value("id")?.text ?? "None") has neither `rule` nor `ask`."
             }
         }
-        let lists = Self.closedLists.compactMap { path, members -> String? in
-            let found = document.resolve(path)?.sequence?.map { $0.value("id")?.text ?? "None" } ?? []
-            return found == members
-                ? nil : "C7: `\(path)` has \(quotedList(found)), expected \(quotedList(members))."
-        }
-        let evidence = isBlank("enforcement.irreversible")
-            ? ["C7: `enforcement.irreversible` is missing or empty."] : []
-        return owed + lists + evidence
+        let texts = Self.requiredTexts.filter(isBlank).map { "C7: `\($0)` is missing or empty." }
+        return linkage + lists + texts
     }
 
     private func isBlank(_ path: String) -> Bool {

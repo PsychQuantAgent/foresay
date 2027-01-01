@@ -57,9 +57,10 @@ reverse. RV2 is the cost of the statement, as the host declared it.
 | `INSERT` | a way to identify the new rows: known keys, or a statement that returns them; fails where the insert replaces or merges existing rows whose old values were not saved |
 | `CREATE` | nothing of that name existed; the undo is to drop it |
 
-`COMMIT` is an act of its own. Inside an open transaction a statement the store can
-roll back may run first, for example to count the rows, because `ROLLBACK` undoes
-it. Before the `COMMIT`, either the row above is met or the change is confirmed.
+Inside an open transaction a statement the store can roll back may run first, for
+example to count the rows: until the `COMMIT` it takes effect for nobody, so it
+belongs to the dryrun. The act is the `COMMIT`, rendered as the change it makes
+permanent. Before it, either the row above is met or the change is confirmed.
 Many stores commit `DROP`, `TRUNCATE`, and other schema statements by themselves;
 `ROLLBACK` is no undo there. A backup counts only if the host has checked that it
 exists and contains the affected rows. Any other write statement (`DROP`,

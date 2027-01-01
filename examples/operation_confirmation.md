@@ -29,7 +29,7 @@ WHERE last_purchase_date < today() - 180
 
 **User**: 對
 
-**AI**: 已執行：UPDATE on Customers，實際影響 247 筆。復原方式：無法復原，原本的狀態沒有保存。
+**AI**: 已執行：UPDATE on Customers with status = 'inactive'，實際影響 247 筆。復原方式：無法復原，原本的狀態沒有保存。
 
 If the host had first saved the key and the old status of every row, the update
 would be reversible: it would run after the first answer and report
@@ -104,7 +104,7 @@ ALTER TABLE Customers
 ADD COLUMN vip_level VARCHAR(20) DEFAULT 'standard'
 ```
 
-確認執行嗎？
+無法撤回的原因：同上，會觸發下游報表重建。確認執行嗎？
 
 **User**: 對
 
@@ -141,7 +141,7 @@ OPTIONS:
   - 空值處理：保留為 NULL
 ```
 
-確認執行嗎？
+無法撤回的原因：會寄歡迎信給新客戶，被覆蓋的舊資料也沒有保存。確認執行嗎？
 
 ---
 

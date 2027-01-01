@@ -83,7 +83,7 @@ confirmation_format_shapes:
 
       {function} {arguments}
 
-      [Not reversible: {reason}]
+      Not reversible: {reason}
       [Not operationalized — you confirm this yourself: {residue}]
 
       Is this correct?
@@ -97,7 +97,7 @@ confirmation_format_shapes:
       with {parameters}
 
       This will affect approximately {scope}.
-      [Not reversible: {reason}]
+      Not reversible: {reason}
       [Not operationalized — you confirm this yourself: {residue}]
 
       Proceed?
@@ -174,10 +174,12 @@ record_format_shapes:
       Act: {action} on {target}
       with {parameters}
       affecting {scope}
+      [Incidental text: {incidental_text}]
       Added beyond the request: nothing
     rule: |
-      Written before the act runs. If the last line would say anything other
-      than "nothing", PC3 does not hold and the act takes the confirm branch.
+      Written before the act runs. The Incidental line shows text of the kinds
+      listed in host_declaration.incidental_text. If anything else was added, PC3
+      does not hold and the act takes the confirm branch.
 
 # Residue — a RULE, not a shape.
 # Lived at `confirmation_format_shapes.residue` until 5.0.0. It was moved out
@@ -228,8 +230,8 @@ gate_reason:
   rule: |
     A confirmation MUST say why the act is not reversible: which of RV1, RV2, and
     RV3 failed, in words the requester can weigh. For RV1 it names who receives
-    what; for RV2 it names the cost; for RV3 it says that there is no undo, or
-    that the undo could not be verified.
+    what; for RV2 it names the cost; for RV3 it says that there is no undo, that
+    the undo could not be verified, or when it expires.
 
 # Undo — a RULE, not a shape.
 undo:
@@ -237,9 +239,9 @@ undo:
     A report of an operation MUST say how to undo it. After a reversible run it
     names the step that passed RV3, and the deadline if that step expires. After
     an irreversible run, whether it was confirmed or pre-confirmed, it says
-    "not possible, {reason}"; where the undo exists but was not verified it says
-    "not verified, {step}"; and where the run was irreversible only because of its
-    cost, it names the step that restores the prior state.
+    "not possible, {reason}"; where an undo may exist but was not verified it says
+    "not verified, {step}"; and where one exists all the same (the act failed only
+    on its cost or on a short deadline), it names the step and the deadline.
 
     When a run taken as reversible turns out not to be, the host MUST, as soon
     as it knows, send the report again with "Undo: not possible, {reason}", and
@@ -285,7 +287,7 @@ response_types:
 # Foresay's atomic move is a DRYRUN — the AI computes "what I would do" without
 # committing — then branches on two properties read off that dryrun.
 workflow:
-  dryrun: "Given a natural-language request, render it as a function over arguments WITHOUT committing, and assess the properties below."
+  dryrun: "Given a natural-language request, render it as a function over arguments WITHOUT committing, and assess the properties below. Steps that take effect for nobody until a later step does (statements in an open transaction) still belong to the dryrun; the step that makes them take effect is the act."
 
   properties:
     clarity:    "Every live reading of the request renders to the same operation, and no residue is unmarked (see `clarity` below)."
@@ -295,9 +297,10 @@ workflow:
 
   unit: |
     The workflow applies to one act at a time. A request with several acts is
-    split, and each act takes its own branch; one confirmation may list several
-    acts, and then covers each of them. An undo counts only if it still works
-    after the other acts of the request have run.
+    split, and each act takes its own branch. One confirmation may list several
+    acts, each shown in full; each listed act is then separate evidence. An undo
+    counts only if undoing all the acts of the request, in reverse order,
+    restores the prior state.
 
   # Every act falls in exactly one of these.
   branch:
@@ -332,9 +335,10 @@ workflow:
       means rules out the others. A host MUST NOT drop a live reading because it seems unlikely.
     open_parameter: |
       An argument the request does not mention is an open parameter, not a second
-      reading. The host states the value it chose: in the confirmation, in the
+      reading, unless a disambiguation trigger of the extension covers it. The host states the value it chose: in the confirmation, in the
       report, or beside the result of a read. For an irreversible act a value the
-      host chose is excess under PC3, so the act takes the confirm branch.
+      host chose, other than incidental text, is excess under PC3, so the act
+      takes the confirm branch.
     rationale: |
       No probability is involved. A host has no calibrated estimate of how likely
       a reading is, and two hosts could not compare theirs. Whether two readings
@@ -445,7 +449,7 @@ host_declaration:
   ordinary_cost: |
     What a request of each kind may spend without asking. Where nothing is
     declared: money is never ordinary; the compute and quota of one lookup, one
-    local edit, or one local command are.
+    edit, or one command are.
   undo_window: |
     How long an undo must last to pass RV3, so that the requester can still use it
     after reading the report. Where nothing is declared: 24 hours.
@@ -471,7 +475,8 @@ enforcement:
   irreversible: |
     Before executing an operation that is not reversible, a host MUST have one of
     the evidences below in a record the requester can read afterwards. Each
-    covers one execution: its function, target, and parameters are those
+    covers one execution of one act; where a confirmation lists several acts,
+    each listed act is separate evidence. Evidence matches the run: its function, target, and parameters are those
     executed, and the actual scope does not exceed the scope shown. A host counts
     the scope again immediately before the run; if it has grown, the evidence does
     not cover the run.

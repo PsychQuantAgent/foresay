@@ -112,7 +112,7 @@ as {operations}
 [ordered by {sort}]
 [limit {n}]
 
-[Not reversible: {reason}]
+Not reversible: {reason}
 Is this correct?
 ```
 
@@ -125,7 +125,7 @@ I will perform:
 with {parameters}
 
 This will affect {N} records.
-[Not reversible: {reason}]
+Not reversible: {reason}
 Proceed?
 ```
 
@@ -166,7 +166,7 @@ The bracketed residue line is not decoration carried over from the confirmation
 shapes: a report stands for the request as a whole, so the residue rule (§4.6)
 covers it on the same terms.
 
-**Undo is part of the trace.** The gate was skipped because the act could be undone, so the report says how. After an irreversible act it says "not possible" and why, or that the undo was not verified.
+**Undo is part of the trace.** The gate was skipped because the act could be undone, so the report says how. After an irreversible act it says "not possible" and why, that the undo was not verified, or, where one exists all the same, the step and its deadline.
 
 The Assumed line appears only when the run took a leading reading (§2.2).
 
@@ -177,7 +177,7 @@ approximately {N}" — an estimate, before the fact. The report states what
 *actually* happened. A report that echoes the estimate back has not left a
 trace; it has only repeated a prediction.
 
-**A read on a clear request has no report format, and that is deliberate.** A
+**A read with nothing to add has no report format, and that is deliberate.** A
 query's result *is* its report — there is nothing further to render. (A read has
 one only for what its result does not show: a value the host chose, an assumption,
 or residue.) The absence is stated here,

@@ -51,12 +51,18 @@ confirmation_formats:
         -> sort({order})
         -> limit({n})
 
+      無法撤回的原因：{reason}
+      [未能操作化，請您自行確認：{residue}]
+
       這樣對嗎？
 
     template_minimal: |
       我理解您要的是：
 
       {source} -> {operation_chain}
+
+      無法撤回的原因：{reason}
+      [未能操作化，請您自行確認：{residue}]
 
       這樣對嗎？
 
@@ -67,6 +73,7 @@ confirmation_formats:
       aggregate: "Aggregation operations with named outputs"
       sort: "Sort specification (optional)"
       limit: "Row limit (optional)"
+      reason: "Why this query is confirmed at all: its cost. A query of ordinary cost runs and is not rendered as a question"
 
     examples:
       - name: "Basic aggregation"
@@ -113,6 +120,9 @@ confirmation_formats:
       [ordered by {sort}]
       [limit {n}]
 
+      無法撤回的原因：{reason}
+      [未能操作化，請您自行確認：{residue}]
+
       這樣對嗎？
 
     components:
@@ -123,10 +133,11 @@ confirmation_formats:
       conditions: "Filter conditions (optional)"
       sort: "Sort specification (optional)"
       n: "Row limit (optional)"
+      reason: "Why this query is confirmed at all: its cost"
 
     examples:
       - name: "Basic query"
-        input: "各區域銷售總額"
+        input: "各區域營收總額"
         output: |
           transform Orders to RegionSales
           as sum(amount) as total_sales
@@ -160,7 +171,7 @@ confirmation_formats:
       parameters: "Parameters for the operation"
       scope: "Scope description (optional)"
       count: "Estimated affected records"
-      reason: "Which of RV1–RV3 failed, in words: who receives it, what it costs, or that there is no verified undo"
+      reason: "Which of RV1–RV3 failed, in words: who receives it, what it costs, that there is no verified undo, or when it expires"
 
     examples:
       - name: "Bulk update"
@@ -201,7 +212,7 @@ report_formats:
       target: "The table or resource it ran against"
       parameters: "What was written, including every value the host chose"
       count: "ACTUAL affected row count — not the pre-run estimate"
-      undo: "The step that restores the prior rows, and its deadline if it has one; 無法復原 or 未確認, with the reason, after an irreversible run"
+      undo: "The step that restores the prior rows, and its deadline if it has one; after an irreversible run 無法復原，{reason} or 未確認，{step}, or the step and its deadline where an undo exists all the same"
       reading: "The leading reading that was run (only when the request was not clear)"
       ground: "Why that reading leads: the wording, an earlier statement, or a default the user set"
       alternatives: "The other live readings, or that the boundary was open"
@@ -251,6 +262,7 @@ record_formats:
       操作：{action} on {target}
       with {parameters}
       affecting {scope}
+      [附帶文字：{incidental_text}]
       請求以外的內容：無
 
 # Format Selection Guidelines

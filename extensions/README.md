@@ -36,7 +36,7 @@ An extension's `protocol.yaml` `meta.extends` MUST point at
   actually did, and how to undo it. The traceable branch skips the confirmation gate, so the report
   is what it owes instead; an extension that renders confirmations but no report
   leaves that branch undefined. There is deliberately **no report
-  for a read on a clear request**: its result *is* its report, so there is nothing
+  for a read with nothing to add**: its result *is* its report, so there is nothing
   to render. A read has one only when there is something its result does not show:
   a value the host chose, an assumption, or residue. That absence is
   stated rather than left silent — an unstated absence is invisible, which is

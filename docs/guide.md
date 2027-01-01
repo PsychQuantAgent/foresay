@@ -133,7 +133,8 @@ adopt(protocol = foresay <version>)
 
 ### Query Confirmation
 
-Use this format for data queries:
+A query of ordinary cost runs directly. Use this format for one that is clear but
+costs more than you declared as ordinary:
 
 ```
 I understand you want:
@@ -145,6 +146,9 @@ as {column1}, {column2}, ...
 [ordered by {column} {asc|desc}]
 [limit {n}]
 
+Not reversible: {reason}
+[Not operationalized — you confirm this yourself: {residue}]
+
 Is this correct?
 ```
 
@@ -153,12 +157,13 @@ Is this correct?
 ```
 I understand you want:
 
-transform Orders to CustomerSummary
-as customer_id, count(order_id) as order_count, sum(amount) as total_spent
-grouped by customer_id
-where order_date >= '2024-01-01'
-ordered by total_spent desc
-limit 100
+transform ClickLog to ClicksPerUser
+as user_id, count(*) as clicks
+grouped by user_id
+where date >= '2015-01-01'
+
+Not reversible: this scans about 40 TB and costs about US$200, which cannot be
+refunded.
 
 Is this correct?
 ```
@@ -174,7 +179,7 @@ I will perform:
 with {parameters}
 
 This will affect approximately {N} records.
-[Not reversible: {reason}]
+Not reversible: {reason}
 
 Proceed?
 ```
@@ -267,8 +272,9 @@ Undo: write back the saved order_id and old status
 ```
 
 **State the undo.** Where the gate was skipped, it was because the act could be
-undone, so say how. After an irreversible act, write "not possible" and why, or
-"not verified" if an undo may exist. The Assumed line appears
+undone, so say how. After an irreversible act, write "not possible" and why,
+"not verified" if an undo may exist, or the step and its deadline where one exists
+all the same. The Assumed line appears
 only when the run took a leading reading.
 
 **Report the actual extent, not the estimate.** The operation confirmation says
@@ -403,6 +409,8 @@ class ForesayConfirmation:
             lines.append(f"ordered by {parsed['order_by']}")
         if parsed.get('limit'):
             lines.append(f"limit {parsed['limit']}")
+        # required: which of RV1, RV2, RV3 failed, in words
+        lines.append(f"Not reversible: {parsed['gate_reason']}")
 
         return '\n'.join(lines)
 ```
@@ -453,7 +461,8 @@ When users request data or operations:
    Clear AND reversible -> run directly, then REPORT:
    - Do not ask for confirmation — an unambiguous, recoverable request runs.
    - The run MUST end in a report of what actually happened:
-     "Done: {action} on {target}, affected {actual N}. Undo: {undo}"
+     "Done: {action} on {target} with {parameters}, affected {actual N}.
+     Undo: {undo}"
    - For a read, the result itself is the report. Add a line only for a value
      you chose, an assumption, or what you could not operationalize.
 
@@ -472,7 +481,8 @@ You: "I will perform: UPDATE on Customers with status = 'inactive'
       affecting approximately 1,247 rows. Not reversible: the old status values
       are not saved. Proceed?"
 User: "Yes"
-You: [execute] "Done: UPDATE on Customers, affected 1,239 rows. Undo: not possible,
+You: [execute] "Done: UPDATE on Customers with status = 'inactive',
+      affected 1,239 rows. Undo: not possible,
       the old values were not saved."
 ```
 

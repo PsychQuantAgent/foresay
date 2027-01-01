@@ -34,8 +34,10 @@ Record                ::= PreConfirmedRecord
 /* Read — a non-mutating request (query / retrieval / search). */
 ReadConfirmation      ::= Function ArgumentList GateReasonLine [ResidueLine]
 
-/* Operation — a mutating request. Carries an explicit, visible scope. */
-OperationConfirmation ::= Action 'on' Target ['with' ParameterList] ['affecting' Scope] GateReasonLine [ResidueLine]
+/* Operation — a mutating request. Carries an explicit, visible scope. One group
+ * per act, each with its own reason; each act is separate evidence. */
+OperationConfirmation ::= Action 'on' Target ['with' ParameterList] ['affecting' Scope] GateReasonLine
+                          {Action 'on' Target ['with' ParameterList] ['affecting' Scope] GateReasonLine} [ResidueLine]
 
 /* Operation report — the post-hoc counterpart of OperationConfirmation.
  * Two deliberate asymmetries with it:
@@ -61,12 +63,14 @@ ChosenLine            ::= '[Chosen:' ParameterList ']'
 Result                ::= /* what the read returned */
 
 /* The words of the request that name the act, and the act as it will run. */
-PreConfirmedRecord    ::= 'Pre-confirmed by:' RequestWords 'Act:' Action 'on' Target ['with' ParameterList] 'affecting' Scope 'Added beyond the request: nothing'
+PreConfirmedRecord    ::= 'Pre-confirmed by:' RequestWords 'Act:' Action 'on' Target ['with' ParameterList] 'affecting' Scope [IncidentalLine] 'Added beyond the request: nothing'
+IncidentalLine        ::= '[Incidental text:' IncidentalText ']'
+IncidentalText        ::= /* text of a kind the host declared, e.g. the commit message */
 RequestWords          ::= /* a verbatim quotation from the request */
 
 /* Why the act is gated — REQUIRED in every confirmation of an act
  * (protocol.yaml `gate_reason`). */
-GateReasonLine        ::= '[Not reversible:' Reason ']'
+GateReasonLine        ::= 'Not reversible:' Reason
 
 /* Undo — REQUIRED in every operation report (protocol.yaml `undo`). */
 UndoLine              ::= 'Undo:' (UndoStep | 'not possible,' Reason | 'not verified,' UndoStep)
