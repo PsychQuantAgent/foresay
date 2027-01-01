@@ -56,7 +56,9 @@ public struct ProfileDocument {
         let entries = (profile.reversibleOperations ?? []).map { operation in
             """
             - **\(line(operation.operation))**. Undo: \(line(operation.undo)).\(
-                operation.compensation == true ? " This leaves the original in place, and the user accepts that as the undo." : "")
+                operation.compensation == true
+                    ? " This leaves the original in place, and the user accepts that as the undo."
+                    : " This must restore the earlier state; if it only adds a correction, it is not an undo.")
             \(conditions(operation.conditions ?? [], indent: "  "))
             """.trimmingTrailingNewlines
         }

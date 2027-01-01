@@ -78,14 +78,35 @@ fresh; for i in 1 2 3 4 5 6; do hook > /dev/null & done; wait
 expect "sessions that start together leave a whole file" grep -q "Foresay $(cat "$ROOT/VERSION")" "$OUT"
 expect "and no leftovers" test -z "$(find "$FORESAY_HOME" -name '.foresay.*' -o -name '.loading')"
 
+fresh; /bin/chmod u-w "$FORESAY_HOME"; start=$SECONDS
+said=$(hook); /bin/chmod u+w "$FORESAY_HOME"
+expect "a directory that cannot be written is reported at once" test $((SECONDS - start)) -lt 3
+expect "and as what it is" grep -q "cannot be written" <<< "$said"
+
+fresh; cp "$FORESAY_HOME/real.yaml" "$FORESAY_HOME/good.yaml"
+printf 'see @~/.claude/other.md: 1\n' >> "$FORESAY_HOME/real.yaml"; said=$(hook)
+expect "an error does not carry an import into the file" not grep -q "@~" "$OUT"
+expect "or into the session" not grep -q "@~" <<< "$said"
+cp "$FORESAY_HOME/good.yaml" "$FORESAY_HOME/real.yaml"
+printf '#!/bin/bash\nfor i in $(seq 5000); do echo "  - a long line of output $i" >&2; done; exit 1\n' > "$FORESAY_HOME/talks"
+/bin/chmod u+x "$FORESAY_HOME/talks"; said=$(FORESAY_CHECK="$FORESAY_HOME/talks" hook)
+expect "a long error is cut" test "${#said}" -lt 2000
+
 # ---- the build
 export FORESAY_CHECK=""; unset FORESAY_CHECK
 printf '#!/bin/bash\necho broken; exit 1\n' > "$FORESAY_HOME/swift"; /bin/chmod u+x "$FORESAY_HOME/swift"
+mkdir -p "$FORESAY_HOME/bin/mytools" "$FORESAY_HOME/validators/notes" "$FORESAY_HOME/validators/1.0.0-0123456789abcdef"
+touch "$FORESAY_HOME/bin/mytool"
+touch -t 202001010000 "$FORESAY_HOME"/bin/* "$FORESAY_HOME"/validators/*
 expect "a build that fails, fails" not env PATH="$FORESAY_HOME:$PATH" "$RUN" build
 said=$(PATH="$FORESAY_HOME:$PATH" hook)
+expect "the build removes the validator of an old version" not test -e "$FORESAY_HOME/validators/1.0.0-0123456789abcdef"
+expect "and nothing else" test -e "$FORESAY_HOME/bin/mytool" -a -e "$FORESAY_HOME/bin/mytools" -a -e "$FORESAY_HOME/validators/notes"
+mkdir "$FORESAY_HOME/validators/.building"; touch -t 202001010000 "$FORESAY_HOME/validators/.building"
+expect "an abandoned build lock does not stop the next build" grep -q "did not build" <(PATH="$FORESAY_HOME:$PATH" "$RUN" build 2>&1)
 expect "and every session says so" grep -q "did not build; see" <<< "$said"
 expect "with no grant left" not grants
-expect "and no scratch directory" not test -e "$FORESAY_HOME/bin/.scratch"
+expect "and no scratch directory" not test -e "$FORESAY_HOME/validators/.scratch"
 
 export FORESAY_CHECK="$FORESAY_HOME/missing"
 expect "without the validator, load fails" not "$RUN" load

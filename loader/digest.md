@@ -12,7 +12,7 @@ An act is reversible only if all three hold. If you cannot tell, it is not.
 
 1. Nothing is sent or published to anyone else, nobody gains access to content they did not have, and nothing is set off (a workflow, a deployment, a mail) that the undo does not reverse.
 2. It costs no money, and no more than an ordinary amount of anything else.
-3. Before the run, you named the undo and checked that it works, and it lasts long enough to be used: 24 hours, unless the profile below says otherwise. It restores the earlier state. A step that leaves the original in place, such as a revert commit, is an undo only where the profile below lists it.
+3. Before the run, you named the undo and checked that it works, and it lasts long enough to be used: 24 hours, unless the profile below says otherwise. It restores the earlier state. A step that leaves the original in place, such as a revert commit, is an undo only where the profile below says that the user accepts that.
 
 Before an irreversible act runs, one of these must be on record. Each covers one execution of one act, with the target, content, and scope that were shown. Count the scope again just before the run; if it has grown, ask again.
 

@@ -16,23 +16,33 @@ PROFILE="$HOME_DIR/host-profile.yaml"
 OUTPUT="$HOME_DIR/foresay.md"
 DIGEST="$ROOT/loader/digest.md"
 VERSION=$(tr -d '[:space:]' < "$ROOT/VERSION")
-CHECK_SECONDS="${FORESAY_CHECK_SECONDS:-8}" # well under the hook's own limit
+# With the wait for the lock, well under the 20 seconds that the hook has.
+CHECK_SECONDS="${FORESAY_CHECK_SECONDS:-5}"
 NOTHING="Nothing from the host profile is in effect: no standing grant, no act that a request confirms by itself, no listed undo, and no precedence over stricter rules. Confirm every irreversible act, whatever this session read earlier."
 
 sha() { { shasum -a 256 2>/dev/null || sha256sum; } | cut -c1-16; }
 
 # The validator of exactly these sources, so that an update never runs an old one.
 KEY="$VERSION-$(cat "$ROOT"/scripts/Package.* "$ROOT"/scripts/Sources/*/*.swift | sha)"
-CHECK="${FORESAY_CHECK:-$HOME_DIR/bin/$KEY/foresay-check}"
-FAILED="$HOME_DIR/bin/$KEY.failed"
+CHECK="${FORESAY_CHECK:-$HOME_DIR/validators/$KEY/foresay-check}"
+FAILED="$HOME_DIR/validators/$KEY.failed"
+
+# A text from elsewhere, for the file and for the session: one line, not long, and
+# no @path, which Claude Code would read as the import of another file.
+plain() { tr '\n' ';' | sed -e 's/;*$//' -e 's/@/@ /g' | cut -c1-500; }
 
 fail() { echo "foresay-profile: $*" >&2; exit 1; }
 
 # take_lock <directory> <minutes after which it is abandoned> <tries, 0.1 s apart>
+# Returns 1 when another holds it, and 2 when it cannot be made at all.
 take_lock() {
   local tries=0
   until mkdir "$1" 2>/dev/null; do
-    [ -z "$(find "$1" -maxdepth 0 -mmin "+$2" 2>/dev/null)" ] || rmdir "$1" 2>/dev/null
+    if [ -n "$(find "$1" -maxdepth 0 -mmin "+$2" 2>/dev/null)" ] && rmdir "$1" 2>/dev/null; then
+      continue
+    fi
+    # Made and removed by another between the two looks, or never possible.
+    [ -d "$1" ] || [ -w "$(dirname "$1")" ] || return 2
     tries=$((tries + 1))
     [ "$tries" -lt "$3" ] || return 1
     sleep 0.1
@@ -41,24 +51,37 @@ take_lock() {
 
 # ---- the validator
 
+# Validators of earlier versions, and nothing else: only names of the form
+# <version>-<16 hex digits>, which this script gives them.
+remove_old_validators() {
+  local entry name
+  for entry in "$HOME_DIR"/validators/*; do
+    name=${entry##*/}
+    name=${name%.failed}
+    [[ "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{16}$ ]] || continue
+    [ "$name" != "$KEY" ] && [ ! -L "$entry" ] || continue
+    [ -z "$(find "$entry" -maxdepth 0 -mtime +30 2>/dev/null)" ] || rm -rf "$entry"
+  done
+}
+
 build_failed() { echo "$*" > "$FAILED"; fail "$*"; }
 
 build() {
   [ -x "$CHECK" ] && return 0
-  mkdir -p "$HOME_DIR/bin" || fail "cannot create $HOME_DIR/bin"
+  mkdir -p "$HOME_DIR/validators" || fail "cannot create $HOME_DIR/validators"
   # Not local: the trap runs after this function has returned.
-  build_lock="$HOME_DIR/bin/.building" scratch="$HOME_DIR/bin/.scratch"
+  build_lock="$HOME_DIR/validators/.building" scratch="$HOME_DIR/validators/.scratch"
   take_lock "$build_lock" 30 1 || fail "the validator is being built already"
   trap 'rm -rf "$scratch"; rmdir "$build_lock" 2>/dev/null' EXIT
   rm -rf "$scratch" "$FAILED"
-  find "$HOME_DIR/bin" -mindepth 1 -maxdepth 1 ! -name '.building' ! -name "$KEY*" -mtime +30 -exec rm -rf {} + 2>/dev/null
+  remove_old_validators
   command -v swift >/dev/null 2>&1 ||
     build_failed "building the validator needs Swift 6 (macOS: Xcode or its command line tools; others: https://www.swift.org/install/)"
   swift build -c release --package-path "$ROOT/scripts" --scratch-path "$scratch" \
-    --only-use-versions-from-resolved-file --product foresay-check > "$HOME_DIR/bin/build.log" 2>&1 ||
-    build_failed "the validator did not build; see $HOME_DIR/bin/build.log"
+    --only-use-versions-from-resolved-file --product foresay-check > "$HOME_DIR/validators/build.log" 2>&1 ||
+    build_failed "the validator did not build; see $HOME_DIR/validators/build.log"
   mkdir -p "$(dirname "$CHECK")" && cp "$scratch/release/foresay-check" "$CHECK.new" &&
-    mv -f "$CHECK.new" "$CHECK" || build_failed "the validator could not be put in $HOME_DIR/bin"
+    mv -f "$CHECK.new" "$CHECK" || build_failed "the validator could not be put in $HOME_DIR/validators"
 }
 
 # Runs the validator with a time limit; macOS has no `timeout`.
@@ -87,16 +110,16 @@ limited() {
 PART="" REASON=""
 profile_part() {
   if [ ! -e "$PROFILE" ]; then
-    REASON="there is no profile at $PROFILE"
+    REASON="there is no profile at $(echo "$PROFILE" | plain)"
   elif [ ! -x "$CHECK" ]; then
-    if [ -f "$FAILED" ]; then REASON=$(head -1 "$FAILED"); else REASON="the validator is not built yet"; fi
+    if [ -f "$FAILED" ]; then REASON="$(head -1 "$FAILED" | plain). When that is solved, run: foresay-profile build"; else REASON="the validator is not built yet"; fi
   elif ! work=$(mktemp -d); then
     REASON="there is no room for temporary files"
   else
     if limited "$work/out" "$work/err" render "$PROFILE" --root "$ROOT" && [ -s "$work/out" ]; then
       PART=$(cat "$work/out")
     else
-      REASON="the profile is not valid, or could not be checked: $(grep -v -e '^$' -e '^✗ host profile' "$work/err" | sed -e 's/^  - //' -e 's/\.$//' | paste -s -d ';' -)"
+      REASON="the profile is not valid, or could not be checked: $(grep -v -e '^$' -e '^✗ host profile' "$work/err" | sed -e 's/^  - //' -e 's/\.$//' | head -20 | plain)"
     fi
     rm -rf "$work"
   fi
@@ -147,7 +170,11 @@ load() {
   # One at a time, from reading the profile to writing the file: otherwise a slow
   # session could write an older profile over a newer one.
   load_lock="$HOME_DIR/.loading"
-  if ! take_lock "$load_lock" 1 100; then take_away "another session holds $load_lock"; return; fi
+  take_lock "$load_lock" 1 40
+  case $? in
+    1) take_away "another session holds $load_lock"; return ;;
+    2) take_away "$HOME_DIR cannot be written"; return ;;
+  esac
   write_file
   rmdir "$load_lock" 2>/dev/null
 }

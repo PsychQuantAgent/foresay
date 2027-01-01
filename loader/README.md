@@ -36,7 +36,9 @@ The validator is built from source once per version, in the background, which ta
 minute or two, needs Swift 6, and downloads one package,
 [Yams](https://github.com/jpsim/Yams). On macOS it comes with Xcode or its command line
 tools; for Linux see [swift.org/install](https://www.swift.org/install/). Until it is
-built, no grant is in effect.
+built, nothing of the profile is in effect. If it could not be built, each session says
+so; afterwards run `foresay-profile build`. The validators are in
+`~/.claude/foresay/validators/`, and those of versions not used for 30 days are removed.
 
 ## What it does
 
