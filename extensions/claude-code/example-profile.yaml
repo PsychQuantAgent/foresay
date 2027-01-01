@@ -75,7 +75,7 @@ standing_grants:
   - id: merge-after-pipeline
     act: merge_pull_request
     conditions:
-      - text: "The pipeline's own gate passed for this pull request, and nobody else has commented since it started."
+      - text: "The pipeline's own gate passed for this pull request at its current head commit, and nobody else has commented since it started."
         checked_by: program
         check: "the pipeline's close stage; its list of conditions is kept there and not copied here"
       - text: "The merge sets off no deployment and no release, and closes no issue but the one the pipeline was started for."
@@ -92,9 +92,13 @@ standing_grants:
   - id: close-issue-after-pipeline
     act: close_issue
     conditions:
-      - text: "The pull request that the pipeline merged says that it closes this issue."
+      # Tested before the merge, because the merge itself closes the issue.
+      - text: "The pipeline's own gate passed for this pull request at its current head commit."
         checked_by: program
-        check: "gh pr view {number} --json closingIssuesReferences names the issue"
+        check: "the pipeline's close stage, which merges only the commit it verified"
+      - text: "The issue is the one the pipeline was started for, and the only one the pull request says it closes."
+        checked_by: program
+        check: "gh pr view {number} --json closingIssuesReferences names exactly the issue recorded when the pipeline started"
     delivers: true
     unreviewed: "Closing says that the work is done. The issue can be opened again."
     reason: "The merge closes the issue by itself, so the grant for the merge needs this one."
