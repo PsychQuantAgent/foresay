@@ -17,6 +17,7 @@ public struct ProfileCheck {
     }
 
     struct GrantableAct {
+        let description: String
         let alwaysDelivers: Bool
         let mayBeUnreviewed: Bool
     }
@@ -47,7 +48,16 @@ public struct ProfileCheck {
             return .invalid(["the profile cannot be read in one way only."])
         }
         let problems = try rules(profile)
-        return problems.isEmpty ? .valid(profile) : .invalid(problems)
+        guard problems.isEmpty else { return .invalid(problems) }
+        return .valid(try withActs(profile))
+    }
+
+    private func withActs(_ profile: HostProfile) throws -> HostProfile {
+        let named = Set((profile.preConfirmableActs ?? []) + (profile.standingGrants ?? []).map(\.act))
+        var result = profile
+        result.acts = try (grantableActs(of: profile.host) ?? [:])
+            .filter { named.contains($0.key) }.mapValues(\.description)
+        return result
     }
 
     private func rules(_ profile: HostProfile) throws -> [String] {
@@ -169,11 +179,13 @@ public struct ProfileCheck {
         let pairs = try acts.sortedKeys.map { name -> (String, GrantableAct) in
             let delivers = acts.value(name)?.value("delivers")?.text
             guard let delivers, ["always", "depends"].contains(delivers),
-                let unreviewed = acts.value(name)?.value("unreviewed")?.strictBool
+                let unreviewed = acts.value(name)?.value("unreviewed")?.strictBool,
+                let description = acts.value(name)?.value("description")?.text, !description.isEmpty
             else {
-                throw CheckError(description: "extensions/\(host): `\(name)` has no valid `delivers` and `unreviewed`")
+                throw CheckError(description: "extensions/\(host): `\(name)` has no valid `description`, `delivers`, and `unreviewed`")
             }
-            return (name, GrantableAct(alwaysDelivers: delivers == "always", mayBeUnreviewed: unreviewed))
+            return (name, GrantableAct(
+                description: description, alwaysDelivers: delivers == "always", mayBeUnreviewed: unreviewed))
         }
         return Dictionary(uniqueKeysWithValues: pairs)
     }

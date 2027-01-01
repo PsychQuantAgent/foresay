@@ -112,6 +112,8 @@ foresay/
 │   ├── meta/                #   MP-tier foundational axioms
 │   └── pragmatics/          #   P-tier language-usage principles
 │
+├── loader/, bin/, hooks/, .claude-plugin/   # the Claude Code plugin
+│
 ├── scripts/                # the checks, a Swift package (run in CI)
 │   ├── Sources/ForesayChecks/   # core self-consistency; catalog INDEX ↔ files ↔ frontmatter
 │   └── Tests/
@@ -135,6 +137,7 @@ foresay/
 | [Implementation Guide](docs/guide.md) | How to adopt Foresay in an AI system |
 | [`core/protocol.yaml`](core/protocol.yaml) | The host-agnostic protocol |
 | [`core/host-profile.md`](core/host-profile.md) | What a host declares in advance, and how to check it |
+| [`loader/`](loader/) | The Claude Code plugin: how to install it and what it does |
 | [`extensions/claude-code/`](extensions/claude-code/) | Acts of a coding agent, with an example profile |
 | [`extensions/relational/`](extensions/relational/) | The canonical SQL-query extension |
 
@@ -164,6 +167,15 @@ The shape Foresay fits: a **vague natural-language request that triggers an
 operation with real consequences** — data queries, bulk updates, file or
 email operations, anything irreversible at scale. Skip it for precise,
 single-resource, read-only actions.
+
+## Using It in Claude Code
+
+```
+/plugin install foresay --marketplace PsychQuantAgent/foresay
+```
+
+Then write a host profile and add one line to your `CLAUDE.md`, as described in
+[`loader/README.md`](loader/README.md).
 
 ## Checking a Change
 

@@ -230,7 +230,9 @@ public struct ConformanceCheck {
         VersionCarrier(path: "extensions/relational/dictionary.yaml", header: yamlHeader, hasMetaVersion: true),
         VersionCarrier(path: "extensions/claude-code/protocol.yaml", header: yamlHeader, hasMetaVersion: true),
         VersionCarrier(path: "extensions/claude-code/grammar.ebnf", header: ebnfHeader, hasMetaVersion: false),
+        VersionCarrier(path: ".claude-plugin/plugin.json", header: jsonVersion, hasMetaVersion: false),
     ]
+    private static let jsonVersion = #"^\s*"version":\s*"([^"]+)""#
     private static let yamlHeader = #"^# Version:\s*(\S+)"#
     private static let ebnfHeader = #"^\s*\*\s*Version:\s*(\S+)"#
 

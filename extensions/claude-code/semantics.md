@@ -16,6 +16,7 @@ another one has equivalents.
 |-----|----------------|
 | `push_branch`, `push_default_branch` | [`git push`](https://git-scm.com/docs/git-push) `<remote> <commit>:refs/heads/<branch>`, without `--force` |
 | `delete_merged_branch` | `git push --delete <remote> <branch>` |
+| `push_marker_tag` | `git push <remote> refs/tags/<tag>` |
 | `merge_pull_request` | [Merge a pull request](https://docs.github.com/en/rest/pulls/pulls) |
 | `create_issue`, `close_issue` | [Issues](https://docs.github.com/en/rest/issues/issues) |
 | `create_comment` | [Issue comments](https://docs.github.com/en/rest/issues/comments) |
@@ -33,6 +34,7 @@ Core's RV1–RV3 (`../../core/protocol.yaml` `workflow.reversible`), applied to 
 |-----|------------------------|--------------------|
 | `push_branch`, `push_default_branch`, `merge_pull_request` | passes only in a repository that nobody but the requester can read, when no workflow, deployment, or notification to others follows. In a public repository it is publishing | a revert commit leaves the original in the history: compensation, which the host must declare. |
 | `delete_merged_branch` | as above | push the same commit again; the host has recorded its hash |
+| `push_marker_tag` | as above; a tag can start a workflow, so look for one that listens to its name | delete the tag; the host has recorded its name and commit |
 | `create_issue`, `create_comment`, `edit_own_text`, `close_issue`, `set_label` | as above; watchers of the repository are notified | an issue or comment can be deleted or edited back, if the host kept the old text |
 | `upload_file` | passes when nobody else can open the file and nobody is notified | delete the upload |
 | `upload_unlisted` | fails: whoever gets the link can open the file, and the host does not control where a link goes | — |

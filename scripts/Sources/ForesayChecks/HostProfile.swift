@@ -59,9 +59,12 @@ public struct HostProfile: Codable, Equatable, Sendable {
     public let preConfirmableActs: [String]?
     public let reversibleOperations: [ReversibleOperation]?
     public let standingGrants: [StandingGrant]?
+    /// Not a field of the file: what the extension says about each act that the
+    /// profile names. The limits of an act are in its description.
+    public internal(set) var acts: [String: String] = [:]
 
     enum CodingKeys: String, CodingKey {
-        case foresay, host
+        case foresay, host, acts
         case prevailsOver = "prevails_over"
         case undoWindowHours = "undo_window_hours"
         case ordinaryCost = "ordinary_cost"
