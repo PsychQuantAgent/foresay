@@ -57,7 +57,7 @@ Foresay is a **dryrun + traceability gate**: the AI renders what it would do, th
 - **Ambiguous** (`¬clarity`) → disambiguate with the user.
 - **Ambiguous, but the user's own words favor one reading and it is reversible** → run that reading, then report it with the assumption.
 - **Clear but not reversible** (irreversible, expensive, or externally-visible) → present a confirmation to approve.
-- **Clear, not reversible, but pre-confirmed by the request itself** (the request names the act and the payload adds nothing the user has not seen) → run, then report. This is not inferred intent: a request whose readings come to different operations is ambiguous, not pre-confirmed.
+- **Clear, not reversible, but pre-confirmed by the request itself** (the request names the act, the payload adds nothing the user has not seen, and the act is on the host's list of acts a request may pre-confirm) → write the record, run, then report. This is not inferred intent: a request whose readings come to different operations is ambiguous, not pre-confirmed.
 - **Clear and reversible** → *traceable* — run directly, then report what was done and how to undo it.
 
 So "skip the confirmation" is not prose advice — it is the `clear ∧ reversible → run` branch. A precise, recoverable request runs without a gate; an ambiguous or irreversible one does not.
@@ -107,7 +107,8 @@ adopt(protocol = foresay <version>)
                  the requester said earlier, or by a default they chose
                  (a dictionary's recommendation does not count)
   reversible: all three hold; one that cannot be answered counts as failed
-    RV1 nothing delivered  nothing sent or published to anyone else, and no
+    RV1 nothing delivered  nothing sent or published to anyone else, nobody given
+                           access to content they did not have, and no
                            outside process set off that the undo does not reverse
     RV2 ordinary cost      within what the adopter declared as ordinary
     RV3 verified undo      the undo is named, and checked, before the run, and
@@ -382,7 +383,8 @@ class ForesayConfirmation:
             }
 
         # clear, NOT reversible, but the request itself confirms the act
-        # (names it, and the payload adds nothing unseen)
+        # (names it, the payload adds nothing unseen, and the act is on the
+        # host's list)
         # -> write the record, run, then report
         if self.is_pre_confirmed(parsed, request):
             self.write_record(parsed, request)
@@ -429,7 +431,7 @@ When users request data or operations:
    - clarity:    do all readings you could offer as options come to the same
      operation? Do not drop one because it seems unlikely.
    - reversible: all three must hold. Nothing is sent or published to anyone
-     else, and nothing is set off that the undo does not reverse; the cost is
+     else, nobody gets access to content they did not have, and nothing is set off that the undo does not reverse; the cost is
      ordinary; you have named the undo and checked that it will work and will
      last. If you cannot tell, it is not reversible.
 

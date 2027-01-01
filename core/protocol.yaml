@@ -299,8 +299,8 @@ workflow:
     The workflow applies to one act at a time. A request with several acts is
     split, and each act takes its own branch. One confirmation may list several
     acts, each shown in full; each listed act is then separate evidence. An undo
-    counts only if undoing all the acts of the request, in reverse order,
-    restores the prior state.
+    counts only if undoing all the reversible acts of the request, in reverse
+    order, restores what they changed.
 
   # Every act falls in exactly one of these.
   branch:
@@ -373,7 +373,8 @@ workflow:
           triggering an outside process whose effect the undo does not reverse?
           Publishing counts as delivery, and so does a change to a public page.
           Storage, sync, a change to a shared record that is not public and
-          notifies nobody, and answering a read do not.
+          notifies nobody, and answering a read do not, unless they give another
+          person access to content they did not have.
       - id: "RV2"
         name: "ordinary cost"
         ask: |
@@ -443,13 +444,16 @@ host_declaration:
   reversible_operations: |
     A host MAY list operation types it has already tested, each with its undo and
     the conditions under which the listing holds. Anything not listed goes
-    through RV1-RV3 each time. A listing cannot waive RV1. An extension, whose
+    through RV1-RV3 each time. A listing supplies the undo step, nothing else:
+    RV1, RV2, and the check that what the undo needs exists are still made for
+    each run. An extension, whose
     operation set is closed, MUST say in its semantics.md how each operation is
     tested.
   ordinary_cost: |
     What a request of each kind may spend without asking. Where nothing is
     declared: money is never ordinary; the compute and quota of one lookup, one
-    edit, or one command are.
+    edit, or one command are, unless unusually large. Costs are summed over the
+    request.
   undo_window: |
     How long an undo must last to pass RV3, so that the requester can still use it
     after reading the report. Where nothing is declared: 24 hours.
@@ -482,7 +486,7 @@ enforcement:
     not cover the run.
   evidence:
     - id: "EN1"
-      rule: "The rendered confirmation, followed by the requester's assent to it."
+      rule: "The rendered read or operation confirmation, followed by the requester's assent to it. An answer to a disambiguation is not assent to an act."
     - id: "EN2"
       rule: "A tool-level approval that showed the action, target, parameters, and scope, and that the requester granted for this execution. A standing allow rule is not EN2. EN2 satisfies the confirm branch."
     - id: "EN3"

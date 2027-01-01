@@ -76,7 +76,7 @@ This design choice has three critical implications:
 Foresay's atomic move is a **dryrun**: the AI renders "what I would do" — the request as a function over arguments — *without committing*. It then reads two properties off that dryrun and branches:
 
 - **clarity** — do all live readings of the request come to the same operation? A reading is live when it could be offered as an option and nothing said so far rules it out. Likelihood plays no part: a host has no calibrated estimate of it, while two renderings can be compared.
-- **reversible** — is a mistake recoverable? Three tests: nothing is delivered to anyone else and no outside process is set off that the undo does not reverse; the cost is ordinary; and the undo has been named and checked before the run. A test that cannot be answered counts as failed.
+- **reversible** — is a mistake recoverable? Three tests: nothing is delivered to anyone else, nobody gains access to content they did not have, and no outside process is set off that the undo does not reverse; the cost is ordinary; and the undo has been named and checked before the run. A test that cannot be answered counts as failed.
 
 ```
 dryrun
