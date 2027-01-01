@@ -45,8 +45,16 @@ before acting — eliminating ambiguity through a short dialogue.
 ```
 
 A request decomposes into a **function** (the operation) and its
-**arguments** (what it acts on). The AI renders that decomposition as a
-confirmation; the human confirms or corrects; only then does it run.
+**arguments** (what it acts on). The AI first works out what it would do,
+without doing it, and then takes one of three branches:
+
+- **Not clear**: it asks which interpretation is meant.
+- **Clear but not reversible**: it renders a confirmation, and nothing runs until
+  the human confirms, unless the request itself already confirmed the act.
+- **Clear and reversible**: it runs directly and reports what it did.
+
+The diagram shows the first two. The whole branch in one block is in the guide,
+[Compact Rendering](docs/guide.md#compact-rendering).
 
 ## Example (relational host)
 
