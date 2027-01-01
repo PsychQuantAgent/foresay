@@ -1,6 +1,6 @@
 /*
  * Foresay Core Grammar — the host-agnostic rendering envelope
- * Version: 6.1.0  (see ../VERSION)
+ * Version: 6.2.0  (see ../VERSION)
  * Date: 2027-01-02
  *
  * Defines the ABSTRACT structure every Foresay rendering shares: a function

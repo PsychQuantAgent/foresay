@@ -3,11 +3,12 @@ import ForesayChecks
 
 let usage = """
     usage: foresay-check conformance|index [--root <repository>]
-           foresay-check profile <file> [--root <repository>]
+           foresay-check profile|render <file> [--root <repository>]
 
       conformance   core linkage and version coherence
       index         principle catalog, INDEX and frontmatter
       profile       a host profile; prints it as JSON when it is valid
+      render        the same check; prints it as instructions for a session
       --root        the Foresay repository (default: the current directory)
 
     exit 0 = pass, 1 = fail, 2 = could not run
@@ -41,13 +42,17 @@ func report(_ result: CheckResult, title: String, scope: String) -> Int32 {
     return 1
 }
 
-/// Standard output carries the JSON of a valid profile and nothing else.
-func report(_ outcome: ProfileCheck.Outcome) throws -> Int32 {
+func asJSON(_ profile: HostProfile) throws -> String {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+    return String(decoding: try encoder.encode(profile), as: UTF8.self)
+}
+
+/// Standard output carries a valid profile in the form asked for, and nothing else.
+func report(_ outcome: ProfileCheck.Outcome, as form: (HostProfile) throws -> String) throws -> Int32 {
     switch outcome {
     case .valid(let profile):
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        print(String(decoding: try encoder.encode(profile), as: UTF8.self))
+        print(try form(profile))
         return 0
     case .invalid(let problems):
         printError("✗ host profile: FAIL. It grants nothing.\n")
@@ -70,11 +75,11 @@ do {
                 + "docs/ prose is not mechanised."))
     case "index":
         exit(report(try IndexCheck(root: root(from: rest)).run(), title: "foresay catalog index", scope: ""))
-    case "profile":
+    case "profile", "render":
         guard let file = rest.first, file != "--root" else { stop(usage) }
         let check = try ProfileCheck(
             root: root(from: Array(rest.dropFirst())), profile: URL(fileURLWithPath: file))
-        exit(try report(check.run()))
+        exit(try report(check.run(), as: command == "profile" ? asJSON : { ProfileDocument($0).markdown }))
     default:
         stop(usage)
     }

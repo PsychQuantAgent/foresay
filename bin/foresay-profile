@@ -1,0 +1,117 @@
+#!/bin/bash
+# Brings the host profile to Claude Code. See ../loader/README.md.
+#
+#   foresay-profile          validate the profile now and print it as JSON
+#   foresay-profile load     write the file that CLAUDE.md imports
+#   foresay-profile hook     load, and print only what the session must know
+#   foresay-profile build    build the validator
+#
+# Every failure leaves the file with the defaults only, so it leads to more
+# questions and never to fewer.
+set -u
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+HOME_DIR="${FORESAY_HOME:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/foresay}"
+PROFILE="$HOME_DIR/host-profile.yaml"
+OUTPUT="$HOME_DIR/foresay.md"
+VERSION=$(tr -d '[:space:]' < "$ROOT/VERSION")
+
+sha() { { shasum -a 256 2>/dev/null || sha256sum; } | cut -c1-16; }
+
+# The validator of exactly these sources, so that an update never runs an old one.
+KEY="$VERSION-$(cat "$ROOT"/scripts/Package.* "$ROOT"/scripts/Sources/*/*.swift | sha)"
+CHECK="${FORESAY_CHECK:-$HOME_DIR/bin/$KEY/foresay-check}"
+
+fail() { echo "foresay-profile: $*" >&2; exit 1; }
+
+build() {
+  [ -x "$CHECK" ] && return 0
+  command -v swift >/dev/null 2>&1 ||
+    fail "building the validator needs Swift 6 (macOS: Xcode or its command line tools; others: https://www.swift.org/install/)"
+  mkdir -p "$HOME_DIR/bin"
+  # Not local: the trap runs after this function has returned.
+  lock="$HOME_DIR/bin/.building" scratch="$HOME_DIR/bin/.scratch-$$"
+  # A lock left by a build that was killed is older than any build takes.
+  [ -z "$(find "$lock" -maxdepth 0 -mmin +30 2>/dev/null)" ] || rmdir "$lock" 2>/dev/null
+  mkdir "$lock" 2>/dev/null || fail "the validator is being built"
+  trap 'rm -rf "$scratch"; rmdir "$lock" 2>/dev/null' EXIT
+  swift build -c release --package-path "$ROOT/scripts" --scratch-path "$scratch" \
+    --only-use-versions-from-resolved-file --product foresay-check > "$HOME_DIR/bin/build.log" 2>&1 ||
+    fail "the validator did not build; see $HOME_DIR/bin/build.log"
+  mkdir -p "$(dirname "$CHECK")"
+  cp "$scratch/release/foresay-check" "$CHECK.new" && mv -f "$CHECK.new" "$CHECK"
+}
+
+# The profile's part of the file, and in REASON why there is none.
+REASON=""
+profile_part() {
+  if [ ! -e "$PROFILE" ]; then
+    REASON="there is no profile at $PROFILE"
+  elif [ ! -x "$CHECK" ]; then
+    REASON="the validator is not built yet"
+  else
+    local errors
+    errors=$(mktemp) || { REASON="no temporary file"; return 1; }
+    if PART=$("$CHECK" render "$PROFILE" --root "$ROOT" 2> "$errors") && [ -n "$PART" ]; then
+      rm -f "$errors"; return 0
+    fi
+    REASON="the profile is not valid: $(grep '^  - ' "$errors" | sed -e 's/^  - //' -e 's/\.$//' | paste -s -d ';' -)"
+    rm -f "$errors"
+  fi
+  return 1
+}
+
+# Writes the file when its content changes, and sets CHANGED. The file has no time
+# of its own in the text that is compared, so that an unchanged profile leaves an
+# unchanged file.
+CHANGED=no
+load() {
+  mkdir -p "$HOME_DIR" || fail "cannot create $HOME_DIR"
+  local PART="" body temporary
+  if ! profile_part; then
+    PART="## Host profile
+
+No host profile is in effect: $REASON. There are no standing grants, and no request confirms an irreversible act by itself. Confirm every one."
+  fi
+  body="$(cat "$ROOT/loader/digest.md")
+
+$PART
+
+---
+
+Foresay $VERSION. Full text: $ROOT/core/protocol.yaml"
+  if [ -f "$OUTPUT" ] && [ "$(sed '$d' "$OUTPUT")" = "$body" ]; then return 0; fi
+  temporary=$(mktemp "$HOME_DIR/.foresay.XXXXXX") || fail "cannot write in $HOME_DIR"
+  printf '%s\n<!-- written %s -->\n' "$body" "$(date '+%Y-%m-%dT%H:%M:%S%z')" > "$temporary"
+  mv -f "$temporary" "$OUTPUT"
+  CHANGED=yes
+}
+
+case "${1:-json}" in
+  json)
+    [ -x "$CHECK" ] || fail "the validator is not built; run: foresay-profile build"
+    exec "$CHECK" profile "$PROFILE" --root "$ROOT"
+    ;;
+  build)
+    build && load
+    ;;
+  load)
+    load
+    [ -z "$REASON" ] || fail "only the defaults are in effect: $REASON"
+    ;;
+  hook)
+    cat > /dev/null # the hook's input is not needed
+    load
+    if [ -e "$PROFILE" ] && [ ! -x "$CHECK" ]; then
+      nohup "$0" build > /dev/null 2>&1 &
+      echo "Foresay: the profile validator is being built. Until it is ready, no standing grant is in effect: confirm every irreversible act."
+    elif [ -e "$PROFILE" ] && [ -n "$REASON" ]; then
+      echo "Foresay: no standing grant is in effect, because $REASON. Tell the user."
+    elif [ "$CHANGED" = yes ]; then
+      echo "Foresay: $OUTPUT was written again just now. This session may have loaded the earlier text; read the file before an irreversible act."
+    fi
+    ;;
+  *)
+    fail "usage: foresay-profile [json|load|hook|build]"
+    ;;
+esac

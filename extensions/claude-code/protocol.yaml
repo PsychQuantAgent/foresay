@@ -1,5 +1,5 @@
 # Foresay Extension: claude-code — Acts of a Coding Agent
-# Version: 6.1.0  (see ../../VERSION)
+# Version: 6.2.0  (see ../../VERSION)
 # Date: 2027-01-02
 #
 # The host is Claude Code: an agent that can run any command. Its possible acts
@@ -8,7 +8,7 @@
 # is decided by core alone: RV1-RV3, and the confirm branch when one of them fails.
 
 meta:
-  version: "6.1.0"
+  version: "6.2.0"
   name: "Foresay Claude Code Extension"
   host: "Claude Code, with git and a code host such as GitHub"
   extends: "../../core/protocol.yaml"
@@ -73,6 +73,10 @@ grantable_acts:
     description: "Upload a file to the requester's own account at a service, with any other visibility."
     delivers: depends
     unreviewed: false
+  push_marker_tag:
+    description: "Push a tag that marks a commit the default branch already contains, such as a baseline of an issue workflow. Not a version tag."
+    delivers: depends
+    unreviewed: true
   publish_release:
     description: "Publish a release or push a release tag."
     delivers: always
@@ -116,6 +120,11 @@ disambiguation_triggers:
       Which do you mean?
 
 changelog:
+  - version: "6.2.0"
+    date: "2027-01-02"
+    changes:
+      - "New act push_marker_tag."
+
   - version: "6.1.0"
     date: "2027-01-02"
     changes:

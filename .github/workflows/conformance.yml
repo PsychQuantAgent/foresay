@@ -13,3 +13,4 @@ jobs:
       - run: swift run --package-path scripts foresay-check conformance
       - run: swift run --package-path scripts foresay-check index
       - run: swift run --package-path scripts foresay-check profile extensions/claude-code/example-profile.yaml
+      - run: bash scripts/Tests/loader-test.sh "$(swift build --package-path scripts --show-bin-path)/foresay-check"

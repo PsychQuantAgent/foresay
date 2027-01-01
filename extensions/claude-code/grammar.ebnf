@@ -1,6 +1,6 @@
 /*
  * Foresay Claude Code Extension — Grammar (EBNF)
- * Version: 6.1.0  (see ../../VERSION)
+ * Version: 6.2.0  (see ../../VERSION)
  * Date: 2027-01-02
  *
  * Specializes the OperationName of ../../core/grammar.ebnf for the acts in
@@ -17,7 +17,8 @@ OperationName         ::= GrantableAct | OtherAct
 GrantableAct          ::= 'push_branch' | 'push_default_branch' | 'merge_pull_request'
                         | 'delete_merged_branch' | 'create_issue' | 'create_comment'
                         | 'edit_own_text' | 'close_issue' | 'set_label'
-                        | 'upload_unlisted' | 'upload_file' | 'publish_release' | 'deploy'
+                        | 'upload_unlisted' | 'upload_file' | 'push_marker_tag'
+                        | 'publish_release' | 'deploy'
 
 OtherAct              ::= /* any other act, named in plain words; never granted */
 

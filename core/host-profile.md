@@ -19,7 +19,9 @@ swift run --package-path scripts foresay-check profile <file> --root .
 | 2 | The check could not run: the file cannot be read as UTF-8 text, or the arguments are wrong. | Empty. |
 
 Anything but 0 grants nothing. Anything that loads a profile reads this JSON and
-does not parse the YAML itself, so that there is one reading of the format.
+does not parse the YAML itself, so that there is one reading of the format. `render`
+in place of `profile` does the same check and prints instructions for a session; the
+Claude Code plugin in [`../loader/`](../loader/) uses it.
 
 ## Top level
 

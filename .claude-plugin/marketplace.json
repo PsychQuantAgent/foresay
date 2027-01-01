@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "foresay",
+  "description": "Foresay: the AI says beforehand what it would do, and a human confirms before anything irreversible runs.",
+  "owner": { "name": "Che Cheng" },
+  "plugins": [
+    {
+      "name": "foresay",
+      "description": "Brings the Foresay confirmation protocol and your validated host profile (standing grants) into Claude Code",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}

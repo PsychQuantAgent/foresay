@@ -1,0 +1,10 @@
+{
+  "name": "foresay",
+  "version": "6.2.0",
+  "description": "Brings the Foresay confirmation protocol and your validated host profile (standing grants) into Claude Code. Without a valid profile, every irreversible act is confirmed",
+  "author": { "name": "Che Cheng" },
+  "homepage": "https://github.com/PsychQuantAgent/foresay",
+  "repository": "https://github.com/PsychQuantAgent/foresay",
+  "license": "MIT",
+  "keywords": ["confirmation", "permissions", "human-in-the-loop"]
+}

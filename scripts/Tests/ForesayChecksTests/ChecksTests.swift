@@ -17,7 +17,7 @@ private func mutated(
     let root = files.temporaryDirectory.appendingPathComponent("foresay-\(UUID().uuidString)")
     try files.createDirectory(at: root, withIntermediateDirectories: true)
     defer { try? files.removeItem(at: root) }
-    for name in ["VERSION", "core", "extensions", "00_principles"] {
+    for name in ["VERSION", "core", "extensions", "00_principles", ".claude-plugin"] {
         try files.copyItem(
             at: repository.appendingPathComponent(name), to: root.appendingPathComponent(name))
     }

@@ -1,5 +1,5 @@
 # Foresay Core — Host-Agnostic Confirmation Protocol
-# Version: 6.1.0  (see ../VERSION)
+# Version: 6.2.0  (see ../VERSION)
 # Date: 2027-01-02
 #
 # The host-agnostic core of Foresay: the confirmation loop, the function/argument
@@ -13,7 +13,7 @@
 # one. See ../extensions/README.md for the extension contract.
 
 meta:
-  version: "6.1.0"
+  version: "6.2.0"
   name: "Foresay Core Confirmation Protocol"
   description: |
     Foresay is not an input language for humans to learn. It is a structured
@@ -597,6 +597,12 @@ extensions:
   canonical: "relational"
 
 changelog:
+  - version: "6.2.0"
+    date: "2027-01-02"
+    changes:
+      - "No rule changes. The repository is now also a Claude Code plugin that brings the protocol and a validated host profile into a session (../loader/)."
+      - "`foresay-check render` prints a valid profile as instructions. The claude-code extension names one more act, push_marker_tag."
+
   - version: "6.1.0"
     date: "2027-01-02"
     changes:
