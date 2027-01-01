@@ -5,7 +5,8 @@ before acting — eliminating ambiguity through a short dialogue.
 
 > **Key insight**: Foresay is not a language humans need to learn. It is a
 > format the AI uses to show what it understood, so humans can confirm or
-> correct before anything that cannot be undone runs.
+> correct before anything that cannot be undone runs, unless they already said yes
+> to exactly that.
 
 > **The name.** *foresay* (v.) — "to say beforehand; predict, foretell"; also
 > "to decree, ordain, appoint" (Wiktionary). It names the protocol's atomic
@@ -52,7 +53,8 @@ without doing it, and then takes one of these branches:
   already favor one of them and the act can be undone, it runs that one and states the
   assumption.
 - **Clear but not reversible**: it renders a confirmation, and nothing runs until
-  the human confirms, unless the request itself already confirmed the act.
+  the human confirms, unless the request itself already confirmed the act or the
+  human gave a standing grant for it.
 - **Clear and reversible**: it runs directly and reports what it did and how to
   undo it.
 
@@ -94,14 +96,16 @@ foresay/
 ├── core/                   # the host-agnostic protocol
 │   ├── protocol.yaml        #   confirmation loop, confirmation + report
 │   │                        #   shapes, disambiguation taxonomy, workflow
-│   └── grammar.ebnf         #   the rendering envelope (function/argument)
+│   ├── grammar.ebnf         #   the rendering envelope (function/argument)
+│   └── host-profile.md      #   format of a host's declarations and standing grants
 │
 ├── extensions/             # per-host specializations
-│   └── relational/          # SQL-style data queries — the canonical case
-│       ├── protocol.yaml    #   pipeline / sql_like / operation formats
-│       │                    #   + the operation report format
-│       ├── grammar.ebnf     #   relational grammar
-│       └── dictionary.yaml  #   relational + business vocabulary
+│   ├── relational/          # SQL-style data queries — the canonical case
+│   │   ├── protocol.yaml    #   pipeline / sql_like / operation formats
+│   │   │                    #   + the operation report format
+│   │   ├── grammar.ebnf     #   relational grammar
+│   │   └── dictionary.yaml  #   relational + business vocabulary
+│   └── claude-code/         # acts of a coding agent: what a standing grant may cover
 │
 ├── 00_principles/          # the citable principle catalog
 │   ├── INDEX.md             #   flat list of every catalog entry
@@ -130,6 +134,8 @@ foresay/
 | [Ambiguity](docs/ambiguity.md) | What a grammar can and cannot eliminate — the three layers, the inherent-ambiguity theorem, the localize-don't-eliminate principle |
 | [Implementation Guide](docs/guide.md) | How to adopt Foresay in an AI system |
 | [`core/protocol.yaml`](core/protocol.yaml) | The host-agnostic protocol |
+| [`core/host-profile.md`](core/host-profile.md) | What a host declares in advance, and how to check it |
+| [`extensions/claude-code/`](extensions/claude-code/) | Acts of a coding agent, with an example profile |
 | [`extensions/relational/`](extensions/relational/) | The canonical SQL-query extension |
 
 ## Principle Catalog
@@ -167,6 +173,7 @@ Needs Swift 6 (on macOS it comes with Xcode; for Linux and Windows see
 ```bash
 swift run --package-path scripts foresay-check conformance
 swift run --package-path scripts foresay-check index
+swift run --package-path scripts foresay-check profile extensions/claude-code/example-profile.yaml
 swift test --package-path scripts
 ```
 

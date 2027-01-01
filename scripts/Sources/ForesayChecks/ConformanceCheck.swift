@@ -61,6 +61,7 @@ public struct ConformanceCheck {
         "report_format_shapes.operation": "OperationReport",
         "report_format_shapes.read_with_notes": "ReadWithNotes",
         "record_format_shapes.pre_confirmed": "PreConfirmedRecord",
+        "record_format_shapes.standing_grant": "StandingGrantRecord",
     ]
 
     /// A rule that requires a line, and the shapes it applies to.
@@ -118,7 +119,7 @@ public struct ConformanceCheck {
             nonterminal: "ParameterList",
             shapes: [
                 "confirmation_format_shapes.operation", "report_format_shapes.operation",
-                "record_format_shapes.pre_confirmed",
+                "record_format_shapes.pre_confirmed", "record_format_shapes.standing_grant",
             ]),
         LineRule(
             rule: "record_format_shapes.pre_confirmed.rule", line: #"Pre-confirmed by: "{request_words}""#,
@@ -130,6 +131,28 @@ public struct ConformanceCheck {
         LineRule(
             rule: "host_declaration.incidental_text", line: "[Incidental text: {incidental_text}]",
             nonterminal: "IncidentalLine", shapes: ["record_format_shapes.pre_confirmed"]),
+        LineRule(
+            rule: "workflow.standing_grant.trace", line: "[Under standing grant: {grant_id}]",
+            nonterminal: "GrantLine", shapes: ["report_format_shapes.operation"]),
+        LineRule(
+            rule: "record_format_shapes.standing_grant.rule", line: "Standing grant: {grant_id}, {grant_date}",
+            nonterminal: "GrantId", required: true, shapes: ["record_format_shapes.standing_grant"]),
+        LineRule(
+            rule: "record_format_shapes.standing_grant.rule", line: "Standing grant: {grant_id}, {grant_date}",
+            nonterminal: "Date", required: true, shapes: ["record_format_shapes.standing_grant"]),
+        LineRule(
+            rule: "workflow.standing_grant.independent_check", line: "[Content check: {content_check}]",
+            nonterminal: "ContentCheckLine", shapes: ["record_format_shapes.standing_grant"]),
+        LineRule(
+            rule: "enforcement.irreversible", line: "Act: {action} on {target}", nonterminal: "Target",
+            required: true,
+            shapes: ["record_format_shapes.pre_confirmed", "record_format_shapes.standing_grant"]),
+        LineRule(
+            rule: "enforcement.irreversible", line: "affecting {scope}", nonterminal: "Scope", required: true,
+            shapes: ["record_format_shapes.pre_confirmed", "record_format_shapes.standing_grant"]),
+        LineRule(
+            rule: "record_format_shapes.standing_grant.rule", line: "Conditions met: {conditions}",
+            nonterminal: "Conditions", required: true, shapes: ["record_format_shapes.standing_grant"]),
     ]
 
     /// C7: what each terminal renders, no less and no more. C1-C4 accept any
@@ -141,6 +164,9 @@ public struct ConformanceCheck {
         ],
         "clear_not_reversible_pre_confirmed": [
             "record_format_shapes.pre_confirmed", "report_format_shapes.operation",
+        ],
+        "clear_not_reversible_standing_grant": [
+            "record_format_shapes.standing_grant", "report_format_shapes.operation",
         ],
         "clear_and_not_reversible": [
             "confirmation_format_shapes.read", "confirmation_format_shapes.operation",
@@ -157,20 +183,29 @@ public struct ConformanceCheck {
         ("workflow.reversible.tests", ["RV1", "RV2", "RV3"]),
         ("workflow.leading_reading.grounds", ["LR1", "LR2", "LR3"]),
         ("workflow.pre_confirmed.conditions", ["PC1", "PC2", "PC3"]),
-        ("enforcement.evidence", ["EN1", "EN2", "EN3"]),
+        ("enforcement.evidence", ["EN1", "EN2", "EN3", "EN4"]),
+        ("workflow.standing_grant.conditions", ["SG1", "SG2", "SG3", "SG4", "SG5"]),
     ]
 
     /// C7: texts other parts of the protocol point to or depend on. Only their
     /// presence is checked; a text that says the opposite of what it should is
     /// for a reader to find.
     static let requiredTexts = [
-        "enforcement.irreversible", "enforcement.evidence_is_closed",
+        "enforcement.irreversible", "enforcement.evidence_is_closed", "enforcement.audit",
+        "confirmation_format_shapes.operation.rule",
+        "workflow.properties.clarity", "workflow.properties.reversible",
+        "workflow.properties.leading_reading", "workflow.properties.pre_confirmed",
+        "workflow.properties.standing_grant",
+        "workflow.pre_confirmed.definition", "workflow.standing_grant.definition",
         "workflow.unit", "workflow.clarity.definition", "workflow.clarity.live_reading",
         "workflow.reversible.uncertain", "workflow.leading_reading.limit",
         "workflow.pre_confirmed.delegation", "requester.definition",
         "host_declaration.rule", "host_declaration.reversible_operations",
         "host_declaration.ordinary_cost", "host_declaration.undo_window",
         "host_declaration.compensation", "host_declaration.pre_confirmable_acts",
+        "host_declaration.standing_grants", "host_declaration.profile", "host_declaration.precedence",
+        "workflow.standing_grant.independent_check", "workflow.standing_grant.revocation",
+        "workflow.standing_grant.delegation",
     ]
 
     struct VersionCarrier {
@@ -193,6 +228,8 @@ public struct ConformanceCheck {
         VersionCarrier(path: "extensions/relational/protocol.yaml", header: yamlHeader, hasMetaVersion: true),
         VersionCarrier(path: "extensions/relational/grammar.ebnf", header: ebnfHeader, hasMetaVersion: false),
         VersionCarrier(path: "extensions/relational/dictionary.yaml", header: yamlHeader, hasMetaVersion: true),
+        VersionCarrier(path: "extensions/claude-code/protocol.yaml", header: yamlHeader, hasMetaVersion: true),
+        VersionCarrier(path: "extensions/claude-code/grammar.ebnf", header: ebnfHeader, hasMetaVersion: false),
     ]
     private static let yamlHeader = #"^# Version:\s*(\S+)"#
     private static let ebnfHeader = #"^\s*\*\s*Version:\s*(\S+)"#
@@ -226,6 +263,7 @@ public struct ConformanceCheck {
             + checkEveryShapeRendered(referenced)
             + checkVersions(version)
             + Self.lineRules.flatMap(checkLines)
+            + checkReachable()
             + checkObligations(renders)
         let carriers = Self.versionCarriers.count
         return CheckResult(
@@ -380,6 +418,24 @@ public struct ConformanceCheck {
         let searched = rule.required ? withoutOptionalParts(body) : body
         let names = searched.split { !($0.isLetter || $0.isNumber || $0 == "_") }.map(String.init)
         return try names.contains(rule.nonterminal) && definesProduction(rule.nonterminal)
+            && definitionHasLine(rule)
+    }
+
+    /// The nonterminal of a whole line starts with the line's fixed words.
+    private func definitionHasLine(_ rule: LineRule) throws -> Bool {
+        guard rule.nonterminal.hasSuffix("Line") else { return true }
+        let fixed = rule.line.prefix { $0 != "{" }.trimmingCharacters(in: .whitespaces)
+        return try definition(of: rule.nonterminal).contains(fixed)
+    }
+
+    /// C6: a shape that no alternative of its collection leads to cannot be rendered.
+    private func checkReachable() throws -> [String] {
+        try Self.grammarProductions.sorted { $0.key < $1.key }.compactMap { path, name in
+            let collection = path.split(separator: "_").first.map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? ""
+            let names = try definition(of: collection).split { !($0.isLetter || $0.isNumber) }.map(String.init)
+            return names.contains(name)
+                ? nil : "C6: `\(collection)` in core/grammar.ebnf has no alternative `\(name)` for `\(path)`."
+        }
     }
 
     /// Removes `[...]` and `{...}`, innermost first.
@@ -403,21 +459,35 @@ public struct ConformanceCheck {
             guard found == members else {
                 return ["C7: `\(path)` has \(quotedList(found)), expected \(quotedList(members))."]
             }
-            return items.filter { ($0.value("rule") ?? $0.value("ask"))?.text == nil }.map {
+            return items.filter { isBlank($0.value("rule") ?? $0.value("ask")) }.map {
                 "C7: `\(path)` \($0.value("id")?.text ?? "None") has neither `rule` nor `ask`."
             }
         }
         let texts = Self.requiredTexts.filter(isBlank).map { "C7: `\($0)` is missing or empty." }
-        return linkage + lists + texts
+        let terminals = (document.resolve("workflow.branch")?.sortedKeys ?? [])
+            .filter { isBlank("workflow.branch.\($0)") }.map { "C7: `workflow.branch.\($0)` is empty." }
+        let audit = document.resolve("enforcement.audit")?.text ?? ""
+        let evidence = Self.closedLists.first { $0.0 == "enforcement.evidence" }?.1 ?? []
+        let unaudited = evidence.filter { !audit.contains($0) }.map {
+            "C7: `enforcement.audit` does not mention \($0)."
+        }
+        return linkage + lists + texts + terminals + unaudited
     }
 
     private func isBlank(_ path: String) -> Bool {
-        (document.resolve(path)?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        isBlank(document.resolve(path))
+    }
+
+    private func isBlank(_ node: Node?) -> Bool {
+        (node?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// The right-hand side of a shape's production: up to the next definition.
     private func productionBody(of path: String) throws -> String {
-        guard let name = Self.grammarProductions[path] else { return "" }
+        try Self.grammarProductions[path].map(definition) ?? ""
+    }
+
+    private func definition(of name: String) throws -> String {
         let start = try Regex("^\(name)\\s*::=").anchorsMatchLineEndings()
         guard let match = grammar.firstMatch(of: start) else { return "" }
         let rest = grammar[match.range.upperBound...]

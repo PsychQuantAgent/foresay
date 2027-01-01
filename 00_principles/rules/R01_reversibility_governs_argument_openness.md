@@ -88,8 +88,8 @@ writing SQL. It reaches it by keeping the *reach* in the argument.
 
 Writes take named operations with declared schemas (`extensions/relational/`
 `INSERT` / `UPDATE` / `DELETE` and their parameters). A write that is not
-reversible in the given case is confirmed first (`core/protocol.yaml`
-`workflow.reversible`); the schema applies to all of them.
+reversible in the given case runs only with evidence that the requester agreed
+(`core/protocol.yaml` `enforcement`); the schema applies to all of them.
 
 In MP02's terms: the name layer stays closed on both sides; the tag layer is open
 for reads and schema-bounded for writes.

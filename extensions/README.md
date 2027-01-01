@@ -14,7 +14,7 @@ supplies, for that host:
 
 | Artifact | Purpose | Required |
 |----------|---------|----------|
-| `protocol.yaml` | concrete confirmation formats (rendering the core `read` / `operation` / `disambiguation` shapes), concrete report formats (rendering the core `report_format_shapes.operation` and `read_with_notes`), a concrete pre-confirmed record (`record_format_shapes.pre_confirmed`), and concrete disambiguation triggers | yes |
+| `protocol.yaml` | concrete confirmation formats (rendering the core `read` / `operation` / `disambiguation` shapes), concrete report formats (rendering the core `report_format_shapes.operation` and `read_with_notes`), concrete records (`record_format_shapes`), and concrete disambiguation triggers | yes |
 | `grammar.ebnf` | the host's operation grammar — the closed operation set and its syntax | yes |
 | `semantics.md` | formal semantics by citation — each operation mapped to a host operation that already has a specification, and how each is tested for reversibility (see `../core/semantics.md`) | yes |
 | `dictionary.yaml` | host / domain vocabulary — terms, aliases, definitions. When present it is the **centralized reference** for the host's term→operation mappings: rendering and disambiguation consult it rather than each inventing vocabulary (the surviving discipline of legacy rule `NSQL_R01`, per #16) | optional |
@@ -27,7 +27,10 @@ An extension's `protocol.yaml` `meta.extends` MUST point at
 (`§` references are to `../docs/concept.md`.)
 
 - **A closed operation set** — the `function` core (§4.2). The host's verbs;
-  finite; enumerated in the extension's `grammar.ebnf`.
+  finite; enumerated in the extension's `grammar.ebnf`. A host that can run any
+  command has no finite set. Its extension enumerates the acts that may run without
+  a new confirmation, and leaves every other act to core's tests and the confirm
+  branch, as [`claude-code/`](claude-code/) does.
 - **Concrete disambiguation triggers** under the core taxonomy
   (`function_ambiguity` / `argument_vagueness` / `argument_ambiguity`).
 - **A host-semantics citation** — `semantics.md` maps each operation to the
@@ -42,6 +45,11 @@ An extension's `protocol.yaml` `meta.extends` MUST point at
   stated rather than left silent — an unstated absence is invisible, which is
   how the core carried a report obligation with no report shape until v4.2.0.
 
+- **Which acts a standing grant may cover** — optional. `protocol.yaml`
+  `grantable_acts` is a closed list; for each act it says whether it always reaches
+  others and whether a grant may accept that unreviewed (core
+  `workflow.standing_grant`). An extension without the list offers no standing
+  grants.
 - **How each operation is tested for reversibility** — `semantics.md` says, per
   operation, what RV1–RV3 need (core `workflow.reversible`).
 
@@ -74,7 +82,8 @@ phase costs:
 
 - **Before an irreversible operation runs**, the host MUST have evidence on
   record: the confirmation and the answer to it, a tool-level approval for this
-  execution, or the pre-confirmed record (`core/protocol.yaml` `enforcement`).
+  execution, or the record of a pre-confirming request or a standing grant
+  (`core/protocol.yaml` `enforcement`).
   A task-tracker entry does not count.
 - **For every other phase**, an adopting host SHOULD bind the phase to a
   commitment device that makes skipping it observable; the email case study uses

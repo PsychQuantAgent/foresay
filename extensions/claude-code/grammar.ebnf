@@ -1,0 +1,26 @@
+/*
+ * Foresay Claude Code Extension — Grammar (EBNF)
+ * Version: 6.1.0  (see ../../VERSION)
+ * Date: 2027-01-02
+ *
+ * Specializes the OperationName of ../../core/grammar.ebnf for the acts in
+ * ./protocol.yaml `grantable_acts`. The two lists are the same; the tests of
+ * ../../scripts/ compare them. The renderings themselves are core's.
+ *
+ * Claude Code can run any command, so this is not every act of the host. An act
+ * outside this list is rendered with core's OperationConfirmation, its name in
+ * plain words.
+ */
+
+OperationName         ::= GrantableAct | OtherAct
+
+GrantableAct          ::= 'push_branch' | 'push_default_branch' | 'merge_pull_request'
+                        | 'delete_merged_branch' | 'create_issue' | 'create_comment'
+                        | 'edit_own_text' | 'close_issue' | 'set_label'
+                        | 'upload_unlisted' | 'upload_file' | 'publish_release' | 'deploy'
+
+OtherAct              ::= /* any other act, named in plain words; never granted */
+
+/* Targets name one thing each. "the branch" is not a target; its name is. */
+Referent              ::= Repository ['@' Branch] | Repository '#' Number | Service Path
+Repository            ::= Owner '/' Name

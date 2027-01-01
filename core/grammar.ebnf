@@ -1,7 +1,7 @@
 /*
  * Foresay Core Grammar — the host-agnostic rendering envelope
- * Version: 6.0.0  (see ../VERSION)
- * Date: 2027-01-01
+ * Version: 6.1.0  (see ../VERSION)
+ * Date: 2027-01-02
  *
  * Defines the ABSTRACT structure every Foresay rendering shares: a function
  * applied to arguments. It is deliberately small — the closed set of
@@ -28,8 +28,8 @@ Confirmation          ::= ReadConfirmation | OperationConfirmation | Disambiguat
 Report                ::= OperationReport | ReadWithNotes
 
 /* A record is written before an irreversible act that the request itself
- * confirmed. It is evidence, not a question. */
-Record                ::= PreConfirmedRecord
+ * confirmed, or that a standing grant covers. It is evidence, not a question. */
+Record                ::= PreConfirmedRecord | StandingGrantRecord
 
 /* Read — a non-mutating request (query / retrieval / search). */
 ReadConfirmation      ::= Function ArgumentList GateReasonLine [ResidueLine]
@@ -54,7 +54,7 @@ OperationConfirmation ::= Action 'on' Target ['with' ParameterList] ['affecting'
  * open, so it does not by itself pin a unique parse for every string. Concrete
  * separation is the host extension grammar's job. Do not read the two
  * asymmetries above as a claim that this file alone is unambiguous. */
-OperationReport       ::= 'Done' Action 'on' Target ['with' ParameterList] 'affected' Scope UndoLine [AssumptionLine] [ResidueLine]
+OperationReport       ::= 'Done' Action 'on' Target ['with' ParameterList] 'affected' Scope UndoLine [GrantLine] [AssumptionLine] [ResidueLine]
 
 /* A read's result, with what the result does not show. At least one of the three
  * lines is present; with none of them this is not a report but the result. */
@@ -67,6 +67,18 @@ PreConfirmedRecord    ::= 'Pre-confirmed by:' RequestWords 'Act:' Action 'on' Ta
 IncidentalLine        ::= '[Incidental text:' IncidentalText ']'
 IncidentalText        ::= /* text of a kind the host declared, e.g. the commit message */
 RequestWords          ::= /* a verbatim quotation from the request */
+
+/* The grant, the act as it will run, and the conditions found to hold. */
+StandingGrantRecord   ::= 'Standing grant:' GrantId ',' Date 'Act:' Action 'on' Target ['with' ParameterList] 'affecting' Scope 'Conditions met:' Conditions [ContentCheckLine]
+ContentCheckLine      ::= '[Content check:' (ReviewersAndVerdict | 'accepted unreviewed') ']'
+ReviewersAndVerdict   ::= /* who reviewed this run's content, which of them is a human or of another model family, and the verdict */
+GrantId               ::= /* the id of an entry in the host profile */
+Date                  ::= /* the date of that entry */
+Conditions            ::= /* each condition, and how it was found to hold */
+
+/* Present exactly when the run took a standing grant
+ * (protocol.yaml `workflow.standing_grant.trace`). */
+GrantLine             ::= '[Under standing grant:' GrantId ']'
 
 /* Why the act is gated — REQUIRED in every confirmation of an act
  * (protocol.yaml `gate_reason`). */

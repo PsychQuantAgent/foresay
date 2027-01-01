@@ -1,6 +1,6 @@
 # Foresay: A Confirmation Protocol for Human-AI Communication
 
-> **Version**: 1.2 (Whitepaper) — describes Foresay v6.0
+> **Version**: 1.2 (Whitepaper) — describes Foresay v6.1
 > **Date**: 2026-05-19 (§4 added; re-scope)
 > **Status**: Draft
 
@@ -85,16 +85,19 @@ dryrun
                       → run             → report, with the assumption
   clear ∧ ¬reversible → confirm         → await → execute / iterate
     └ pre-confirmed   → record          → run → report
+    └ standing grant  → record          → run → report, naming the grant
   clear ∧ reversible  → run             → report
 ```
 
 The good state — `clarity ∧ reversible` — is **traceable**: the AI may run it directly, with no confirmation gate. But the run branch always ends in a **report**. That is the literal sense of "traceable": the run leaves a trace. Skipping the gate is sound only because a mistake is recoverable — and recovery requires the human to learn the run happened. For a read the result is the report; for an operation the AI states what it did and how to undo it (§2.4).
 
-So a confirmation is presented in exactly one case — `clear ∧ ¬reversible` — and not even there when the request itself is the confirmation: it names the irreversible act, and the payload adds nothing the requester has not seen (`workflow.pre_confirmed`). That exception is not inferred intent; a request whose readings come to different operations is `¬clear`. An unambiguous, recoverable request is not confirmed; it runs. Confirmation is a gate where it earns its cost, not blanket friction.
+So a confirmation is presented in exactly one case — `clear ∧ ¬reversible` — and not even there when a standing grant covers the act (below) or the request itself is the confirmation: it names the irreversible act, and the payload adds nothing the requester has not seen (`workflow.pre_confirmed`). That exception is not inferred intent; a request whose readings come to different operations is `¬clear`. An unambiguous, recoverable request is not confirmed; it runs. Confirmation is a gate where it earns its cost, not blanket friction.
 
 **A leading reading** is the one exception to asking when a request is unclear. It needs a ground that comes from the requester: the wording of the request, something they said earlier, or a default they chose. A recommendation in a dictionary is not one, since it is the choice of whoever wrote the dictionary. And it never carries an irreversible act.
 
-**Evidence.** A gate that can be skipped without a trace is no gate. Before an irreversible act runs, the host must have on record the confirmation and the answer to it, a tool-level approval for this execution, or the words of the request that confirmed it. Each covers one execution (`core/protocol.yaml` `enforcement`).
+**A standing grant** is an answer given in advance. The requester writes down, as data, which kind of act may run without asking and under which conditions; every condition is tested for each run, and one that cannot be determined does not hold. A grant does not look at the current request, so text that nobody has read could reach others under it. Where the act delivers something, a check by someone other than the author therefore stands in for the requester's reading. For a few small acts, such as opening an issue, the requester may accept delivery without one (`core/protocol.yaml` `workflow.standing_grant`, `core/host-profile.md`).
+
+**Evidence.** A gate that can be skipped without a trace is no gate. Before an irreversible act runs, the host must have on record the confirmation and the answer to it, a tool-level approval for this execution, the words of the request that confirmed it, or the standing grant that covers it. Each covers one execution (`core/protocol.yaml` `enforcement`).
 
 ### 2.3 Confirmation Formats
 
@@ -155,6 +158,7 @@ with {parameters}
 affected {scope}
 
 Undo: {undo}
+[Under standing grant: {grant_id}]
 [Assumed: {reading}, because {ground}. Other readings: {alternatives}]
 [Not operationalized — you confirm this yourself: {residue}]
 ```

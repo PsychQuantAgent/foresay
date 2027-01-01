@@ -1,0 +1,122 @@
+# Foresay Extension: claude-code — Acts of a Coding Agent
+# Version: 6.1.0  (see ../../VERSION)
+# Date: 2027-01-02
+#
+# The host is Claude Code: an agent that can run any command. Its possible acts
+# cannot be enumerated, so this extension does not try. It covers the acts that a
+# standing grant or a request may cover without a new confirmation. Every other act
+# is decided by core alone: RV1-RV3, and the confirm branch when one of them fails.
+
+meta:
+  version: "6.1.0"
+  name: "Foresay Claude Code Extension"
+  host: "Claude Code, with git and a code host such as GitHub"
+  extends: "../../core/protocol.yaml"
+
+# Confirmation, report, and record formats are core's, unchanged. Claude Code
+# replies in the user's language, so a host translates the fixed words and keeps
+# the order and the lines.
+formats: "../../core/protocol.yaml"
+
+# Acts that `standing_grants` and `pre_confirmable_acts` in a host profile may name.
+# A CLOSED list: an act that is not here cannot be granted.
+#
+#   delivers    always  = the act fails RV1 whatever the conditions
+#               depends = the grant's conditions decide (for example a private
+#                         repository that nobody else can read)
+#   unreviewed  true    = a grant may accept delivery without an independent check.
+#                         Only for acts that address nobody in particular, change
+#                         nothing that others are told to use, and can be followed
+#                         by a correction in the same place.
+grantable_acts:
+  push_branch:
+    description: "Push commits to a branch that is not the repository's default branch. No force, no deletion, no tag."
+    delivers: depends
+    unreviewed: true
+  push_default_branch:
+    description: "Push commits to the default branch. No force."
+    delivers: depends
+    unreviewed: false
+  merge_pull_request:
+    description: "Merge a pull request."
+    delivers: depends
+    unreviewed: false
+  delete_merged_branch:
+    description: "Delete a branch whose commits are all in the default branch."
+    delivers: depends
+    unreviewed: true
+  create_issue:
+    description: "Open an issue."
+    delivers: depends
+    unreviewed: true
+  create_comment:
+    description: "Comment on an issue or a pull request, not as a reply to another person."
+    delivers: depends
+    unreviewed: true
+  edit_own_text:
+    description: "Edit an issue, a pull request description, or a comment that the requester's account wrote."
+    delivers: depends
+    unreviewed: true
+  close_issue:
+    description: "Close an issue."
+    delivers: depends
+    unreviewed: true
+  set_label:
+    description: "Add or remove a label or a milestone, or assign the requester."
+    delivers: depends
+    unreviewed: true
+  upload_unlisted:
+    description: "Upload a file to the requester's own account so that only someone with the link can open it, and give the link to nobody but the requester."
+    delivers: always
+    unreviewed: true
+  upload_file:
+    description: "Upload a file to the requester's own account at a service, with any other visibility."
+    delivers: depends
+    unreviewed: false
+  publish_release:
+    description: "Publish a release or push a release tag."
+    delivers: always
+    unreviewed: false
+  deploy:
+    description: "Deploy the requester's own site or service."
+    delivers: always
+    unreviewed: false
+
+# An act that sets off another one counts as that one too (core SG3): a label or a
+# comment that starts a merge needs a grant for the merge.
+#
+# Left out on purpose: sending a message or a reply to a person, submitting a form to a third
+# party, spending money, mentioning a person with @, force pushes, and deleting data
+# that has no copy. No grant and no request covers them: whenever such an act is not
+# reversible, it takes the confirm branch.
+
+disambiguation_triggers:
+  - id: "A1"
+    trigger: "Unnamed target"
+    taxonomy: "argument_ambiguity"
+    examples: ["push it, with several remotes or branches", "merge the PR, with several open"]
+    resolution: |
+      "{term}" could mean:
+      1. {target_1} (Recommended)
+      2. {target_2}
+
+      Which do you mean?
+  - id: "A2"
+    # Words that ask for some act without saying which. Work that merely leads to a
+    # granted act is not ambiguous for that reason (core SG1).
+    trigger: "Unnamed act"
+    taxonomy: "function_ambiguity"
+    examples: ["ship it", "get this out"]
+    resolution: |
+      "{term}" could mean:
+      1. commit locally (Recommended)
+      2. commit and push
+      3. commit, push, and release
+
+      Which do you mean?
+
+changelog:
+  - version: "6.1.0"
+    date: "2027-01-02"
+    changes:
+      - "First version."

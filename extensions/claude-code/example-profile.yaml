@@ -1,0 +1,101 @@
+# An example host profile for Claude Code. Format: ../../core/host-profile.md
+#
+# The grants show what the format can say. They are not recommendations: copy only
+# what you would sign.
+
+foresay: "6.1.0"
+host: claude-code
+
+prevails_over:
+  - "the plugin rule that says every push needs confirmation"
+
+incidental_text:
+  - "commit message"
+
+pre_confirmable_acts:
+  - push_default_branch
+  - merge_pull_request
+  - deploy
+
+reversible_operations:
+  - operation: "push to the default branch of a private repository"
+    undo: "git revert the pushed commits and push"
+    compensation: true
+    conditions:
+      - text: "Nobody but the requester can read the repository."
+        checked_by: program
+        check: "gh repo view {repo} --json visibility,isInOrganization gives PRIVATE and false, and gh api repos/{repo}/collaborators lists only the requester"
+      - text: "Nothing that listens to the branch deploys or publishes: no workflow, no Pages, no outside service."
+        checked_by: judgment
+
+standing_grants:
+  - id: push-topic-branch
+    act: push_branch
+    conditions:
+      - text: "The requester can write to the repository, and the branch is not its default branch."
+        checked_by: program
+        check: "gh repo view {repo} --json viewerPermission,defaultBranchRef"
+      - text: "Nothing that listens to the branch deploys, publishes, or uploads: no workflow, no Pages, no outside service. Nobody has been told to use the branch."
+        checked_by: judgment
+      - text: "The commits contain no credentials, no personal data of others, no local paths, and nothing the requester has said to keep unpublished."
+        checked_by: judgment
+    delivers: true
+    unreviewed: "A topic branch is work in progress. What others use is the default branch, and merging into it is confirmed separately."
+    reason: "Asking before every push to a topic branch stopped the work several times a day and changed no decision."
+    date: "2027-01-02"
+
+  - id: open-issue-in-own-repository
+    act: create_issue
+    conditions:
+      - text: "The requester owns the repository."
+        checked_by: program
+        check: "gh repo view {repo} --json owner names the requester's account"
+      - text: "The issue belongs to the work the requester asked for, or records a problem found while doing it."
+        checked_by: judgment
+      - text: "The text mentions nobody with @, quotes no third person, and contains nothing private."
+        checked_by: judgment
+    delivers: true
+    unreviewed: "An issue is a note for the maintainers of the repository and can be edited or closed."
+    reason: "Problems found along the way were lost when each one needed a question first."
+    date: "2027-01-02"
+
+  - id: upload-own-recording
+    act: upload_unlisted
+    conditions:
+      - text: "The file is a recording of the requester's own lecture, already cut by the requester."
+        checked_by: judgment
+      - text: "The upload is unlisted and notifies nobody."
+        checked_by: program
+        check: "the upload tool refuses any visibility other than unlisted"
+    delivers: true
+    unreviewed: "The recording is the requester's own, and the requester made the cut. It reaches nobody until the link is shared."
+    reason: "Giving students the link is a separate act and is still confirmed."
+    date: "2027-01-02"
+
+  - id: merge-after-pipeline
+    act: merge_pull_request
+    conditions:
+      - text: "The pipeline's own gate passed for this pull request, and nobody else has commented since it started."
+        checked_by: program
+        check: "the pipeline's close stage; its list of conditions is kept there and not copied here"
+      - text: "The merge sets off no deployment and no release, and closes no issue but the one the pipeline was started for."
+        checked_by: judgment
+    delivers: true
+    independent_check:
+      reviewers: "the pipeline's reviewers; none of them wrote the change"
+      other_family: "one reviewer runs on a model of another family; the gate fails when that review is missing"
+      verdict_read_by: "the pipeline's close stage"
+      tests: "the repository's CI"
+    reason: "The requester starts the pipeline knowing that it merges when the gate passes."
+    date: "2027-01-02"
+
+  - id: close-issue-after-pipeline
+    act: close_issue
+    conditions:
+      - text: "The pull request that the pipeline merged says that it closes this issue."
+        checked_by: program
+        check: "gh pr view {number} --json closingIssuesReferences names the issue"
+    delivers: true
+    unreviewed: "Closing says that the work is done. The issue can be opened again."
+    reason: "The merge closes the issue by itself, so the grant for the merge needs this one."
+    date: "2027-01-02"
